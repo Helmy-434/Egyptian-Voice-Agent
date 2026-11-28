@@ -1,0 +1,2038 @@
+%% =====================================================================
+%%  Arabic AI Voice Agent -- Graduation Project Report
+%%  Cellula Technologies -- NLP Internship
+%%  Compiler: pdfLaTeX (Overleaf default). No extra settings needed.
+%%  Folders expected next to this file:
+%%    images/   -> graph_flow.jpg, email_execution_flow.jpg
+%%    screens/  -> your UI screenshots (see Chapter "User Interface")
+%%  Missing screenshots are drawn as labelled placeholder boxes, so the
+%%  document always compiles. Upload the file and the box is replaced.
+%% =====================================================================
+\documentclass[11pt,a4paper,oneside]{report}
+
+%% ---------- Encoding, fonts, layout ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.12}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+%% ---------- Maths, colour, graphics ----------
+\usepackage{amsmath,amssymb}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,shapes.misc,fit,calc,backgrounds,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+%% ---------- Tables, lists, floats ----------
+\usepackage{booktabs,tabularx,longtable,multirow,array,makecell}
+\usepackage{enumitem}
+\setlist{itemsep=0.15em,topsep=0.3em}
+\usepackage{float}
+\usepackage[font=small,labelfont={bf,color=brand},skip=6pt]{caption}
+
+%% ---------- Code listings ----------
+\usepackage{listings}
+
+%% ---------- Boxes, headings, header/footer ----------
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{etoolbox}
+
+%% ---------- Links (load late) ----------
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+%% =====================================================================
+%%  Colours
+%% =====================================================================
+\definecolor{brand}{HTML}{1F3A5F}     % deep navy
+\definecolor{accent}{HTML}{C8102E}    % red accent (Cellula-like)
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{amber}{HTML}{B45309}
+\definecolor{softgray}{HTML}{F3F4F6}
+\definecolor{midgray}{HTML}{6B7280}
+\definecolor{codebg}{HTML}{F7F8FA}
+\definecolor{okgreen}{HTML}{15803D}
+\definecolor{stt}{HTML}{2563EB}
+\definecolor{agent}{HTML}{7C3AED}
+\definecolor{tts}{HTML}{DB2777}
+\definecolor{silence}{HTML}{9CA3AF}
+
+\hypersetup{colorlinks=true,linkcolor=brand,urlcolor=teal,citecolor=teal,
+  pdftitle={Arabic AI Voice Agent -- Project Report},
+  pdfauthor={Abdelrahman Gaber, Yousef Helmy}}
+
+%% =====================================================================
+%%  Headings
+%% =====================================================================
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\color{brand}}
+  {\large\scshape Chapter \thechapter}
+  {4pt}
+  {\Huge\bfseries}
+  [\vspace{4pt}{\color{accent}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-20pt}{22pt}
+\titleformat{\section}{\normalfont\sffamily\Large\bfseries\color{brand}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalfont\sffamily\large\bfseries\color{brand!85!black}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalfont\sffamily\normalsize\bfseries\color{brand!80!black}}{\thesubsubsection}{0.8em}{}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+%% =====================================================================
+%%  Header / footer
+%% =====================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter.\ #1}{}}
+\fancyhead[L]{\small\sffamily\color{midgray}\leftmark}
+\fancyhead[R]{\small\sffamily\color{midgray}Arabic AI Voice Agent}
+\fancyfoot[C]{\small\sffamily\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\sffamily\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+%% =====================================================================
+%%  Listings style
+%% =====================================================================
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{black!12}, framerule=0.4pt,
+  xleftmargin=4pt, xrightmargin=4pt, framesep=5pt,
+  breaklines=true, breakatwhitespace=false, columns=fullflexible,
+  keepspaces=true, showstringspaces=false,
+  keywordstyle=\color{brand}\bfseries, commentstyle=\color{midgray}\itshape,
+  stringstyle=\color{teal},
+  aboveskip=0.6em, belowskip=0.6em}
+\lstset{style=code}
+\lstdefinelanguage{envfile}{morecomment=[l]{\#}, sensitive=true}
+\lstdefinelanguage{json}{morestring=[b]", sensitive=true}
+
+%% =====================================================================
+%%  Custom boxes and helpers
+%% =====================================================================
+\newtcolorbox{keybox}[1]{enhanced,breakable,colback=brand!4,colframe=brand,
+  boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fonttitle=\sffamily\bfseries\small,title={#1}}
+\newtcolorbox{reqbox}[1]{enhanced,breakable,colback=accent!4,colframe=accent!80!black,
+  boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fonttitle=\sffamily\bfseries\small,title={#1}}
+\newtcolorbox{notebox}{enhanced,breakable,colback=amber!6,colframe=amber,
+  boxrule=0pt,leftrule=3pt,arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt}
+
+%% Highlighted placeholder for information the team still has to add.
+\newcommand{\fillin}[1]{\colorbox{yellow!45}{\sffamily\footnotesize\textbf{[#1]}}}
+
+%% Status labels for the compliance table
+\newcommand{\met}{\textcolor{okgreen}{\sffamily\bfseries Met}}
+\newcommand{\partialmet}{\textcolor{amber}{\sffamily\bfseries Partial}}
+\newcommand{\pending}{\textcolor{accent}{\sffamily\bfseries Not yet met}}
+
+%% Short code/path in running text (breaks at slashes and underscores)
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+%% Placeholder drawn when an image file has not been uploaded yet
+\newcommand{\placeholderbox}[2]{%
+  \begin{tikzpicture}
+    \node[draw=midgray,dashed,line width=0.8pt,fill=softgray,rounded corners=3pt,
+          minimum width=#1,minimum height=0.42\linewidth,align=center,
+          font=\sffamily\small\color{midgray}]
+      {\textbf{Screenshot placeholder}\\[3pt]
+       Upload \texttt{\detokenize{#2}} to Overleaf\\(PNG or JPG) and recompile.};
+  \end{tikzpicture}}
+
+%% \screenshot[width]{basename}{caption}  -> looks in screens/ for .png/.jpg/.jpeg
+\newcommand{\screenshot}[3][0.92\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{screens/#2.png}{\includegraphics[width=#1,keepaspectratio,height=0.55\textheight]{screens/#2.png}}{%
+    \IfFileExists{screens/#2.jpg}{\includegraphics[width=#1,keepaspectratio,height=0.55\textheight]{screens/#2.jpg}}{%
+    \IfFileExists{screens/#2.jpeg}{\includegraphics[width=#1,keepaspectratio,height=0.55\textheight]{screens/#2.jpeg}}{%
+      \placeholderbox{#1}{screens/#2.png}}}}
+    \caption{#3}
+    \label{fig:#2}
+  \end{figure}}
+
+%% \diagramimage[width]{path-without-ext}{caption}{label} -> images/ folder
+\newcommand{\diagramimage}[4][0.85\linewidth]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#2.jpg}{\includegraphics[width=#1]{#2.jpg}}{%
+    \IfFileExists{#2.png}{\includegraphics[width=#1]{#2.png}}{%
+      \placeholderbox{#1}{#2.jpg}}}
+    \caption{#3}
+    \label{#4}
+  \end{figure}}
+
+%% TikZ styles shared by all diagrams
+\tikzset{
+  box/.style={draw=brand,fill=brand!6,rounded corners=3pt,line width=0.7pt,
+    align=center,font=\sffamily\small,inner sep=5pt,minimum height=0.9cm},
+  sbox/.style={box,font=\sffamily\footnotesize,minimum height=0.7cm,inner sep=3pt},
+  ext/.style={box,draw=teal,fill=teal!7},
+  warn/.style={box,draw=amber,fill=amber!8},
+  good/.style={box,draw=okgreen,fill=okgreen!8},
+  bad/.style={box,draw=accent,fill=accent!7},
+  decision/.style={diamond,aspect=2.2,draw=brand,fill=white,line width=0.7pt,
+    align=center,font=\sffamily\footnotesize,inner sep=1pt},
+  arr/.style={-{Stealth[length=2.4mm]},line width=0.7pt,draw=black!70},
+  darr/.style={arr,dashed},
+  lbl/.style={font=\sffamily\scriptsize,text=black!75,fill=white,inner sep=1.5pt},
+  group/.style={draw=black!25,dashed,rounded corners=5pt,inner sep=8pt},
+}
+
+\renewcommand{\bibname}{References}
+
+\begin{document}
+%% =====================================================================
+%%  Title page
+%% =====================================================================
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[brand] (current page.north west) rectangle ([yshift=-5.2cm]current page.north east);
+  \fill[accent] ([yshift=-5.2cm]current page.north west) rectangle ([yshift=-5.45cm]current page.north east);
+  \node[anchor=north west,text=white,font=\sffamily\Large\bfseries,align=left]
+    at ([xshift=2.5cm,yshift=-1.6cm]current page.north west)
+    {Cellula Technologies};
+  \node[anchor=north west,text=white!85!brand,font=\sffamily\large,align=left]
+    at ([xshift=2.5cm,yshift=-2.45cm]current page.north west)
+    {NLP Internship \,|\, Graduation Project};
+  \node[anchor=north west,text=white!75!brand,font=\sffamily\normalsize,align=left]
+    at ([xshift=2.5cm,yshift=-3.25cm]current page.north west)
+    {Two-month internship programme};
+\end{tikzpicture}
+
+\vspace*{4.6cm}
+
+{\sffamily\color{brand}
+{\fontsize{34}{40}\selectfont\bfseries Arabic AI Voice Agent\par}
+\vspace{0.5cm}
+{\Large A Real-Time Customer Service Voice Agent for\\[2pt]
+Egyptian Arabic and Modern Standard Arabic\par}}
+
+\vspace{1.3cm}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm,
+  pill/.style={draw=#1,fill=#1!10,rounded corners=10pt,line width=0.9pt,
+     minimum width=2.3cm,minimum height=1.05cm,align=center,font=\sffamily\small\bfseries,text=#1!70!black}]
+  \node[pill=midgray] (mic) {Customer\\voice};
+  \node[pill=stt,right=of mic] (s) {STT};
+  \node[pill=agent,right=of s] (a) {LLM\\Agent};
+  \node[pill=tts,right=of a] (t) {TTS};
+  \node[pill=midgray,right=of t] (spk) {Spoken\\reply};
+  \foreach \x/\y in {mic/s,s/a,a/t,t/spk} \draw[arr] (\x) -- (\y);
+  \node[below=0.25cm of a,font=\sffamily\scriptsize,text=midgray]
+    {streaming \,$\cdot$\, barge-in \,$\cdot$\, guarded Email / Telegram tools};
+\end{tikzpicture}
+\end{center}
+
+\vfill
+
+{\sffamily
+\begin{tabular}{@{}l l@{}}
+\textcolor{midgray}{\small PREPARED BY} & \\[2pt]
+\large\bfseries Abdelrahman Gaber & \\
+\large\bfseries Yousef Helmy & \\[14pt]
+\textcolor{midgray}{\small REPOSITORY} & \\[2pt]
+\multicolumn{2}{@{}l}{\small\url{https://github.com/Helmy-434/Egyptian-Voice-Agent}}\\[14pt]
+\textcolor{midgray}{\small DATE} & \\[2pt]
+\large November 2026 & \\
+\end{tabular}}
+
+\vspace{0.6cm}
+{\color{accent}\rule{\linewidth}{1pt}}\\[2pt]
+{\sffamily\small\color{midgray} Submitted in fulfilment of the Cellula Technologies NLP Internship project requirements.}
+\end{titlepage}
+
+%% =====================================================================
+%%  Front matter
+%% =====================================================================
+\pagenumbering{roman}
+\setcounter{page}{2}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{}
+
+Customer service in the Arab world is still dominated by touch-tone menus, scripted chatbots and long queues for human agents. This report presents the \textbf{Arabic AI Voice Agent}, a real-time, voice-first customer service system that lets customers speak naturally in \textbf{Egyptian Arabic} or \textbf{Modern Standard Arabic (MSA)} and receive spoken answers in a male or female synthesised voice.
+
+The system is built as a streaming pipeline, \emph{speech-to-text $\rightarrow$ LLM agent $\rightarrow$ text-to-speech}, served by a FastAPI backend over WebSockets. Voice activity detection segments the microphone stream, detects the end of each utterance and enables \emph{barge-in}, so the customer can interrupt the agent while it is thinking or speaking. The conversational core is a LangGraph agent that keeps multi-turn context, answers questions from an Arabic FAQ knowledge base, asks for clarification, and decides when an external action is needed. Two tools extend the agent beyond conversation: customer-facing email via Gmail/SMTP and internal escalation to a human support team via the Telegram Bot API. Customer-facing actions are protected by a backend-enforced confirmation protocol: the action is read back to the customer, must be fully played, and must be confirmed against the correct action identifier before it can execute; the language model cannot bypass this check.
+
+Every speech and language component sits behind a shared interface, so local models (QwenCleo-ASR, Faster-Whisper, VoiceTut-TTS running on the audio.cpp runtime) and cloud services (Gemini, Azure Speech, Edge TTS, OpenRouter, OpenAI, Groq) can be swapped through configuration alone. The application is containerised with two Docker images, a lightweight cloud image and a CUDA image for local GPU inference, and is covered by a hermetic pytest suite written function by function.
+
+Latency is instrumented per stage and logged as JSONL. In the measured turn reported here, the end-to-end time from the end of speech to the first audible response was \textbf{13.40\,s} (13.85\,s including the end-of-speech silence window), of which TTS first audio accounted for 52.5\%, transcription for 34.2\% and the agent's first chunk for 13.3\%. This is above the project's 3-second target; the report analyses the causes and sets out a stage-by-stage latency budget and optimisation plan for reaching it.
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} Arabic speech processing, Egyptian Arabic, voice agent, LLM agents, LangGraph, streaming TTS, barge-in, FastAPI, guardrails.
+
+\chapter*{Acknowledgements}
+\addcontentsline{toc}{chapter}{Acknowledgements}
+\markboth{Acknowledgements}{}
+
+We would like to thank \textbf{Cellula Technologies} for the opportunity to take part in the NLP Internship programme and for proposing a project that combines speech, language models and real-world software engineering. We are grateful to the mentors and the internship team for their guidance throughout the two months, and to the open-source communities behind audio.cpp, QwenCleo-ASR, Faster-Whisper, Silero VAD, FastAPI and LangGraph, whose work made this project possible.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+\markboth{List of Abbreviations}{}
+
+\begin{center}
+\begin{tabular}{@{}>{\bfseries\sffamily}p{2.6cm} p{11cm}@{}}
+\toprule
+API   & Application Programming Interface \\
+ASR   & Automatic Speech Recognition (used interchangeably with STT) \\
+CPU / GPU & Central / Graphics Processing Unit \\
+CUDA  & NVIDIA's parallel computing platform for GPUs \\
+E2E   & End-to-end (latency from end of speech to first audio) \\
+FAQ   & Frequently Asked Questions \\
+GGUF  & File format for quantised model weights used by ggml-based runtimes \\
+JSONL & JSON Lines (one JSON object per line) \\
+LLM   & Large Language Model \\
+MSA   & Modern Standard Arabic \\
+PCM   & Pulse-Code Modulation (raw audio samples) \\
+RTF   & Real-Time Factor (synthesis time divided by audio duration) \\
+SMTP  & Simple Mail Transfer Protocol \\
+STT   & Speech-to-Text \\
+TTS   & Text-to-Speech \\
+VAD   & Voice Activity Detection \\
+VRAM  & Video RAM (GPU memory) \\
+WER   & Word Error Rate \\
+WS    & WebSocket \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\cleardoublepage
+\pagenumbering{arabic}
+%% =====================================================================
+\chapter{Introduction}
+\label{ch:intro}
+%% =====================================================================
+
+\section{Background and Motivation}
+
+Customer service is one of the most common points of contact between a company and its customers, and one of the most expensive to run well. Traditional systems rely on static interactive voice response (IVR) menus (``press 1 for billing''), predefined chatbot flows, or human operators. Menus are rigid and frustrating, scripted bots break as soon as a customer phrases a request in an unexpected way, and human operators are costly and hard to scale at peak times.
+
+Recent progress in three areas makes a different approach practical. Large language models (LLMs) can follow open-ended requests, keep track of a conversation, and decide when to call external tools. Speech recognition models fine-tuned for Arabic can now transcribe dialectal speech, and modern neural TTS models can produce natural Arabic speech fast enough to stream. Combined in a single pipeline, they allow a customer to simply \emph{talk} to a service, in their own dialect, and get a spoken answer within seconds.
+
+Arabic poses specific difficulties for such a system. Egyptian Arabic, the most widely understood Arabic dialect, differs from MSA in pronunciation, vocabulary and grammar, is rarely written in a standardised way, and is frequently mixed with English words. A useful voice agent for Egyptian customers therefore has to handle both registers, cope with informal expressions, and still answer in clear, polite and natural Arabic.
+
+\section{Problem Statement}
+
+The goal of this project, set by Cellula Technologies as the graduation project of the NLP Internship, is to build an \textbf{intelligent Arabic AI voice agent} that understands spoken Arabic, processes customer requests, and responds naturally through voice. Concretely, the system must:
+
+\begin{itemize}
+  \item respond in \textbf{real time}, with a target latency below \textbf{3 seconds} from the end of the customer's request to the beginning of the spoken response;
+  \item behave like a \textbf{professional customer service representative}: answer FAQs, identify problems, keep context across turns, and escalate to a human when it cannot help;
+  \item perform \textbf{actions beyond conversation}, namely sending emails and Telegram messages, with safeguards against unauthorised or unintended messages;
+  \item support both \textbf{male and female} AI-generated voices;
+  \item be \textbf{deployed with FastAPI}, \textbf{hosted online}, \textbf{containerised} with Docker, and documented in a GitHub repository.
+\end{itemize}
+
+\section{Project Objectives}
+
+Building on the brief, the team defined the following engineering objectives:
+
+\begin{enumerate}
+  \item \textbf{Natural Arabic voice experience.} Accept spontaneous Egyptian Arabic and MSA speech and answer with clear synthesised Arabic speech in a selectable voice.
+  \item \textbf{Low latency through streaming.} Stream agent text and audio incrementally instead of waiting for complete responses, and keep all blocking inference off the asynchronous event loop.
+  \item \textbf{Provider flexibility.} Support both local models (for privacy, cost and offline use) and cloud providers (for hosted deployments without a GPU), selectable through configuration.
+  \item \textbf{Controlled actions.} Ensure that external actions are explicitly authorised by the customer and enforced by the backend, never by the language model alone.
+  \item \textbf{Clean modular design.} Separate conversation orchestration from individual services so that each component can be developed, tested and replaced independently.
+  \item \textbf{Measurability.} Instrument every stage of a conversational turn so that latency can be measured, reported and optimised.
+\end{enumerate}
+
+\section{Scope}
+
+\begin{table}[H]
+\centering
+\caption{Project scope}
+\label{tab:scope}
+\begin{tabularx}{\linewidth}{@{}X X@{}}
+\toprule
+\textbf{In scope} & \textbf{Out of scope (current version)} \\
+\midrule
+Real-time voice conversation in Egyptian Arabic and MSA through a browser client &
+Telephone (PSTN/SIP) integration \\
+Text-only conversation endpoint for testing the agent &
+Persistent storage of conversations across server restarts \\
+FAQ answering from a curated Arabic JSON knowledge base &
+Vector database / large-scale document retrieval \\
+Customer-facing email and internal Telegram escalation with guardrails &
+Payments, account changes or other high-risk transactions \\
+Local GPU, local CPU and cloud provider configurations &
+Multi-worker horizontal scaling (state is in-process) \\
+Latency instrumentation, automated tests, Docker images &
+Formal WER evaluation on a large real-speech corpus \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Report Organisation}
+
+Chapter~\ref{ch:requirements} analyses the requirements and the linguistic challenges of Arabic. Chapter~\ref{ch:method} describes the development methodology and the division of work within the team. Chapter~\ref{ch:arch} presents the system architecture, and Chapter~\ref{ch:pipeline} the real-time conversation pipeline, including barge-in. Chapter~\ref{ch:speech} covers the speech recognition and synthesis engines, Chapter~\ref{ch:agent} the LangGraph agent and its tools, and Chapter~\ref{ch:safety} the confirmation and safety guardrails. Chapter~\ref{ch:impl} details the implementation and API, and Chapter~\ref{ch:ui} walks through the user interface. Chapters~\ref{ch:testing} and~\ref{ch:results} cover testing and latency experiments. Chapter~\ref{ch:deploy} describes deployment, Chapter~\ref{ch:challenges} the challenges encountered, and Chapter~\ref{ch:compliance} maps the deliverables against the brief. Chapter~\ref{ch:conclusion} concludes with limitations and future work. The appendices contain installation steps, configuration references and a troubleshooting guide.
+
+%% =====================================================================
+\chapter{Requirements Analysis}
+\label{ch:requirements}
+%% =====================================================================
+
+\section{Functional Requirements}
+
+\begin{table}[H]
+\centering
+\caption{Functional requirements}
+\label{tab:fr}
+\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+FR-1  & Capture microphone audio in the browser and stream it to the backend in real time. \\
+FR-2  & Detect speech, silence and the end of each utterance automatically (no push-to-talk). \\
+FR-3  & Transcribe Egyptian Arabic and MSA speech to text. \\
+FR-4  & Generate a relevant, polite customer service response that uses the conversation history. \\
+FR-5  & Answer frequently asked questions from a curated Arabic knowledge base. \\
+FR-6  & Ask the customer for clarification when a request is ambiguous or incomplete. \\
+FR-7  & Synthesise the response as Arabic speech and stream it back while it is still being generated. \\
+FR-8  & Let the customer choose a male or female voice. \\
+FR-9  & Allow the customer to interrupt the agent (barge-in) while it is thinking or speaking. \\
+FR-10 & Send customer-facing emails (summaries, confirmations, follow-ups) after explicit customer approval. \\
+FR-11 & Escalate unresolved issues to a human support team through Telegram. \\
+FR-12 & Expose a text-only interface for testing the agent without audio. \\
+FR-13 & Expose health and metrics endpoints for monitoring. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Non-Functional Requirements}
+
+\begin{table}[H]
+\centering
+\caption{Non-functional requirements}
+\label{tab:nfr}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{ID} & \textbf{Quality} & \textbf{Requirement} \\
+\midrule
+NFR-1 & Latency      & Less than 3\,s from end of speech to beginning of the spoken response under normal conditions (highest priority in the brief); latency must be measured and reported. \\
+NFR-2 & Safety       & No customer-facing message may be sent without a valid, fully read-back confirmation; the check is enforced in the backend. \\
+NFR-3 & Robustness   & Interruptions, timeouts and provider failures must not leave the session or pending actions in an inconsistent state. \\
+NFR-4 & Modularity   & STT, TTS, VAD and LLM providers are replaceable through configuration without changing orchestration logic. \\
+NFR-5 & Portability  & Runs locally (GPU or CPU) and in a container on a hosting platform. \\
+NFR-6 & Security     & Secrets are kept in environment files that are never committed or baked into images; escalation destinations are server-controlled. \\
+NFR-7 & Testability  & Core logic is covered by automated tests that run without a GPU or live credentials. \\
+NFR-8 & Observability& Per-stage latency and tool actions are logged in machine-readable form. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Linguistic Challenges of Egyptian Arabic}
+\label{sec:linguistic}
+
+Arabic is diglossic: MSA is the formal written standard used in news and official documents, while everyday speech uses regional dialects. A customer service agent for an Egyptian audience therefore meets the following challenges.
+
+\begin{description}[style=nextline,leftmargin=0.6cm,font=\normalfont\bfseries\color{brand}]
+  \item[Pronunciation differences]
+  In Cairene Arabic the letter \emph{qaf} is commonly pronounced as a glottal stop, \emph{jim} as a hard /g/, and the interdental sounds \emph{tha} and \emph{dhal} shift to /t/, /s/, /d/ or /z/. A recogniser trained mainly on MSA will often mistranscribe these words.
+  \item[Vocabulary and grammar]
+  Egyptian Arabic uses its own vocabulary, negation patterns and verb prefixes that do not exist in MSA. The agent must understand them and ideally answer in a register the customer finds natural.
+  \item[Code-switching]
+  Customers frequently mix English terms into Arabic sentences, especially for products, technology and banking terms (for example ``account'', ``password'', ``delivery'').
+  \item[No standard orthography]
+  Dialectal Arabic has no fixed spelling and is written without diacritics, so the same word may be transcribed in several ways. This affects both FAQ matching and evaluation with metrics such as WER.
+  \item[Informal and emotional expressions]
+  Complaints are often phrased indirectly or emotionally. The agent must stay polite and professional and recognise when a request should be escalated.
+  \item[TTS naturalness]
+  Arabic text without diacritics is ambiguous to pronounce; the TTS model must infer vowels from context to sound natural.
+\end{description}
+
+These challenges guided several design choices: using an Arabic-fine-tuned ASR model (QwenCleo-ASR) for local transcription, an LLM that understands both registers, Arabic speaker voices for synthesis, and a knowledge base written in Arabic.
+%% =====================================================================
+\chapter{Methodology and Team Organisation}
+\label{ch:method}
+%% =====================================================================
+
+\section{Development Approach}
+
+The project was developed iteratively over the two-month internship. The guiding principle was \textbf{contract-first modular design}: before the components were implemented, the shared data structures and interfaces were defined in \code{app/contracts.py} and in the \code{base.py} files of the STT and TTS packages. Each engine and the agent then only had to honour its contract. This had two practical benefits:
+
+\begin{itemize}
+  \item the two team members could work \textbf{in parallel} on the agent and on the speech engines without blocking each other, and integrate later through stable interfaces;
+  \item a development-only \textbf{stub agent} (in \code{dev/}) could stand in for the real LLM agent, so the audio pipeline could be tested end to end before the agent was finished.
+\end{itemize}
+
+\section{Team Members and Contributions}
+
+The team consisted of two members. Table~\ref{tab:contrib} summarises the responsibilities of each member; both members took part in testing the whole codebase.
+
+\begin{table}[H]
+\centering
+\caption{Team contributions}
+\label{tab:contrib}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.9cm} X p{4.1cm}@{}}
+\toprule
+\textbf{Member} & \textbf{Responsibilities} & \textbf{Main modules} \\
+\midrule
+\textbf{Abdelrahman Gaber} &
+Designed and implemented the complete agent logic: the LangGraph workflow, conversation state, prompts, FAQ knowledge base, response chunking, the Email and Telegram tools and the confirmation guardrails. Integrated the STT and TTS engines with the agent in the real-time voice pipeline. Wrote and maintained the project README. &
+\code{app/agent/} (graph, state, prompts, kb, chunker, tools/), STT/TTS--agent integration in \code{app/pipeline/}, \code{README.md} \\
+\addlinespace
+\textbf{Yousef Helmy} &
+Built the speech engines: STT providers (QwenCleo-ASR, Faster-Whisper, Gemini) and TTS providers (VoiceTut-TTS, Azure Speech, Edge TTS). Containerised the application (cloud and GPU Docker images, Compose files). Built the browser front end. &
+\code{app/pipeline/stt/}, \code{app/pipeline/tts/}, \code{Dockerfile}, \code{Dockerfile.gpu}, Compose files, \code{static/} \\
+\addlinespace
+\textbf{Both members} &
+Tested all modules with pytest, function by function. Collaborated through GitHub feature branches. &
+\code{tests/} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Version Control Workflow}
+
+The source code is hosted on GitHub at \url{https://github.com/Helmy-434/Egyptian-Voice-Agent}. The team worked with \textbf{feature branches}: each member developed their part on separate branches, and the work was merged into the main branch once it was integrated and tested. Figure~\ref{fig:git} shows the workflow schematically. Model weights, native runtime binaries, secrets (\code{.env}) and generated logs are excluded from Git through \code{.gitignore}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  commit/.style={circle,fill=#1,draw=white,line width=0.8pt,minimum size=9pt,inner sep=0pt},
+  x=1.05cm,y=1cm]
+  % main line
+  \draw[line width=2pt,brand!70] (0,0) -- (12.6,0);
+  \node[anchor=east,font=\sffamily\small\bfseries,text=brand] at (-0.2,0) {main};
+  % agent branch (Abdelrahman)
+  \draw[line width=1.6pt,agent!70,rounded corners=6pt] (1,0) -- (1.6,1.1) -- (5.4,1.1) -- (6,0);
+  \draw[line width=1.6pt,agent!70,rounded corners=6pt] (7,0) -- (7.6,1.1) -- (10.4,1.1) -- (11,0);
+  % speech branch (Yousef)
+  \draw[line width=1.6pt,tts!70,rounded corners=6pt] (0.5,0) -- (1.1,-1.1) -- (4.4,-1.1) -- (5,0);
+  \draw[line width=1.6pt,tts!70,rounded corners=6pt] (6.5,0) -- (7.1,-1.1) -- (9.4,-1.1) -- (10,0);
+  % commits
+  \foreach \x in {0,5,6,10,11,12.4} \node[commit=brand] at (\x,0) {};
+  \foreach \x in {2.2,3.4,4.6,8.2,9.6} \node[commit=agent] at (\x,1.1) {};
+  \foreach \x in {1.8,3.0,4.0,7.8,8.8} \node[commit=tts] at (\x,-1.1) {};
+  % labels
+  \node[anchor=south,font=\sffamily\scriptsize,text=agent!80!black,align=center] at (3.5,1.25) {Abdelrahman: agent graph, tools, guardrails};
+  \node[anchor=south,font=\sffamily\scriptsize,text=agent!80!black,align=center] at (9,1.25) {STT/TTS--agent integration};
+  \node[anchor=north,font=\sffamily\scriptsize,text=tts!80!black,align=center] at (2.75,-1.25) {Yousef: STT \& TTS engines};
+  \node[anchor=north,font=\sffamily\scriptsize,text=tts!80!black,align=center] at (8.25,-1.25) {Docker images, front end};
+  \node[anchor=west,font=\sffamily\scriptsize,text=midgray] at (12.55,0.35) {tested};
+  \node[anchor=west,font=\sffamily\scriptsize,text=midgray] at (12.55,-0.3) {release};
+\end{tikzpicture}
+\caption{Branch-based collaboration workflow on GitHub (schematic)}
+\label{fig:git}
+\end{figure}
+
+\section{Technology Selection}
+
+Table~\ref{tab:rationale} explains why each main technology was chosen. All of them are among the tools recommended by the internship brief or are Python voice libraries, which the brief explicitly allows.
+
+\begin{table}[H]
+\centering
+\caption{Technology choices and rationale}
+\label{tab:rationale}
+\small
+\begin{tabularx}{\linewidth}{@{}p{3.2cm} X@{}}
+\toprule
+\textbf{Technology} & \textbf{Reason for choice} \\
+\midrule
+FastAPI + WebSockets & Required by the brief; native \code{asyncio} support suits concurrent audio, agent and TTS streams; full-duplex WebSockets carry binary audio and JSON events on one connection. \\
+LangGraph & Models the agent as an explicit state graph with conditional routing, which makes the decision between answering, clarifying and acting transparent and testable. \\
+QwenCleo-ASR (GGUF) & Arabic fine-tuned ASR that runs locally with CUDA through audio.cpp; Q8\_0 quantisation keeps it within an 8\,GB GPU alongside the TTS model. \\
+Faster-Whisper & Mature local ASR that runs on CPU with \code{int8}; a fallback when no GPU or cloud quota is available. \\
+Gemini STT & Cloud transcription for hosted deployments without local model files. \\
+VoiceTut-TTS (GGUF) & Local Arabic TTS with streaming PCM output and built-in male (\emph{Mohammed}) and female (\emph{Yasmin}) speakers. \\
+Azure Speech, Edge TTS & Cloud TTS options with Arabic voices for deployments without a GPU. \\
+Silero / energy VAD & Silero gives accurate neural speech detection; the energy-based detector needs no PyTorch and keeps the cloud image light. \\
+Pydantic settings & Typed, validated configuration loaded from environment variables. \\
+uv, pytest, Docker & Fast reproducible dependency management, automated testing and consistent deployment. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% =====================================================================
+\chapter{System Architecture}
+\label{ch:arch}
+%% =====================================================================
+
+\section{Architectural Overview}
+
+The application follows a \textbf{modular streaming pipeline} architecture. Each component has a single responsibility and communicates with the others through shared contracts. Figure~\ref{fig:arch} shows the high-level architecture: the browser client streams microphone audio over a WebSocket to the FastAPI backend, where the Voice Orchestrator drives the audio through VAD, STT, the AI agent and TTS, and streams synthesised audio and JSON events back to the client.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % client and websocket
+  \node[box,minimum width=2.3cm,minimum height=2.4cm,fill=softgray,draw=midgray] (client) at (0,0)
+    {\textbf{Web Client}\\[3pt]\footnotesize Microphone\\\footnotesize Voice selector\\\footnotesize Audio player\\\footnotesize Event log};
+  \node[box,minimum width=2.1cm,minimum height=2.4cm] (ws) at (3.7,0)
+    {\textbf{FastAPI}\\\textbf{WebSocket}\\[3pt]\scriptsize\code{/ws/voice}\\\scriptsize\code{/ws/text}};
+  % orchestrator pipeline
+  \node[box,minimum width=1.3cm] (vad) at (6.6,0.8) {VAD};
+  \node[box,minimum width=1.3cm,draw=stt,fill=stt!8] (stt) at (8.45,0.8) {STT};
+  \node[box,minimum width=1.7cm,draw=agent,fill=agent!8] (agent) at (10.45,0.8) {AI Agent};
+  \node[box,minimum width=1.3cm,draw=tts,fill=tts!8] (tts) at (8.45,-0.8) {TTS};
+  \node[box,minimum width=1.7cm,draw=agent,fill=agent!4] (chunk) at (10.45,-0.8) {Chunker};
+  \begin{scope}[on background layer]
+    \node[group,fit=(vad)(stt)(agent)(chunk)(tts),inner sep=7pt,
+      label={[font=\sffamily\scriptsize\bfseries,text=brand]above:Voice Orchestrator}] (orch) {};
+  \end{scope}
+  % agent resources
+  \node[ext,text width=2.15cm,font=\sffamily\footnotesize] (faq) at (13.2,1.5) {FAQ base\\\scriptsize\code{faq_ar.json}};
+  \node[ext,text width=2.15cm,font=\sffamily\footnotesize] (llm) at (13.2,0.1) {LLM provider\\\scriptsize OpenRouter, OpenAI, Groq};
+  \node[warn,text width=2.15cm,font=\sffamily\footnotesize] (tools) at (13.2,-1.3) {Tools\\\scriptsize Gmail $\cdot$ Telegram};
+  % client <-> websocket
+  \draw[arr] ([yshift=0.55cm]client.east) -- node[lbl,above=2pt,align=center]{PCM\\frames} ([yshift=0.55cm]ws.west);
+  \draw[arr] ([yshift=-0.55cm]ws.west) -- node[lbl,below=2pt,align=center]{audio +\\events} ([yshift=-0.55cm]client.east);
+  % pipeline flow
+  \draw[arr] (ws.east |- vad) -- (vad);
+  \draw[arr] (vad) -- (stt);
+  \draw[arr] (stt) -- (agent);
+  \draw[arr] (agent) -- node[lbl,right]{stream} (chunk);
+  \draw[arr] (chunk) -- (tts);
+  \draw[arr] (tts.west) -- (tts.west -| ws.east);
+  % resources
+  \draw[darr] (agent.east) -- (faq.west);
+  \draw[darr] (agent.east) -- (llm.west);
+  \draw[darr] (agent.east) -- (tools.west);
+  % barge-in
+  \draw[darr,draw=accent] (vad.south) to[out=-90,in=180] node[lbl,pos=0.35,left=1pt,text=accent]{barge-in} (tts.west);
+\end{tikzpicture}
+\caption{High-level system architecture}
+\label{fig:arch}
+\end{figure}
+
+\section{Main Components}
+
+\begin{description}[style=nextline,leftmargin=0.6cm,font=\normalfont\bfseries\color{brand}]
+  \item[FastAPI application (\code{app/main.py})]
+  Handles application start-up, dependency initialisation, provider warm-up (local models are loaded once at start-up, not on the first request), API routing and resource clean-up on shutdown, including stopping native model servers.
+  \item[Voice Orchestrator (\code{app/pipeline/orchestrator.py})]
+  Coordinates the real-time voice pipeline for each session: it receives microphone audio, runs VAD, calls the STT engine, sends the transcript to the agent, streams agent text to TTS, sends audio to the client, and handles interruptions and the session life cycle.
+  \item[VAD (\code{app/pipeline/vad.py})]
+  Classifies incoming audio frames as speech or silence, segments utterances and detects barge-in.
+  \item[STT engine (\code{app/pipeline/stt/})]
+  Converts a recorded utterance into text through the selected provider.
+  \item[AI Agent (\code{app/agent/})]
+  Processes the request, maintains conversational state, retrieves FAQ information, and decides whether to answer, clarify, act or escalate.
+  \item[TTS engine (\code{app/pipeline/tts/})]
+  Converts response text into audio chunks and streams them to the client in the selected voice.
+  \item[Web client (\code{static/})]
+  Captures microphone input, sends audio to the backend, plays the returned audio and displays conversation events.
+  \item[Latency tracker (\code{app/pipeline/latency.py})]
+  Records timestamps for each stage of every turn and writes them to JSONL logs.
+\end{description}
+
+\section{Provider Abstraction}
+\label{sec:providers}
+
+The orchestrator never talks to a concrete model directly. STT and TTS engines implement shared interfaces defined in \code{stt/base.py} and \code{tts/base.py}, and the configured implementation is created by a factory from the Pydantic settings (Figure~\ref{fig:providers}). Adding a provider means implementing the interface and registering it in the factory, without touching the orchestrator.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.35cm and 0.3cm]
+  \node[box,minimum width=3cm] (orch) {Voice Orchestrator};
+  \node[box,fill=white,left=0.6cm of orch,minimum width=2.4cm,font=\sffamily\footnotesize] (cfg) {Settings (\code{.env})\\\scriptsize Pydantic};
+  \draw[darr] (cfg) -- node[lbl,above]{\scriptsize factory} (orch);
+  \node[box,draw=stt,fill=stt!8,below left=0.9cm and 1.4cm of orch,minimum width=3.2cm] (sttI) {\textit{STT interface}\\\scriptsize\code{stt/base.py}};
+  \node[box,draw=tts,fill=tts!8,below right=0.9cm and 1.4cm of orch,minimum width=3.2cm] (ttsI) {\textit{TTS interface}\\\scriptsize\code{tts/base.py}};
+  \draw[arr] (orch) -- (sttI);
+  \draw[arr] (orch) -- (ttsI);
+  \node[sbox,below=0.7cm of sttI,xshift=-2.1cm] (q) {QwenCleo\\\scriptsize local GPU};
+  \node[sbox,right=0.25cm of q] (fw) {Faster-Whisper\\\scriptsize local CPU};
+  \node[sbox,right=0.25cm of fw,draw=teal,fill=teal!7] (g) {Gemini\\\scriptsize cloud};
+  \node[sbox,below=0.7cm of ttsI,xshift=-2cm] (vt) {VoiceTut\\\scriptsize local GPU};
+  \node[sbox,right=0.25cm of vt,draw=teal,fill=teal!7] (az) {Azure\\\scriptsize cloud};
+  \node[sbox,right=0.25cm of az,draw=teal,fill=teal!7] (ed) {Edge TTS\\\scriptsize cloud};
+  \foreach \n in {q,fw,g} \draw[arr,{Triangle[open,length=2.4mm]}-] (sttI.south) -- (\n.north);
+  \foreach \n in {vt,az,ed} \draw[arr,{Triangle[open,length=2.4mm]}-] (ttsI.south) -- (\n.north);
+\end{tikzpicture}
+\caption{Provider abstraction: engines implement a shared interface and are selected by configuration}
+\label{fig:providers}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Supported providers per component}
+\label{tab:providers}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Component} & \textbf{Providers} \\
+\midrule
+STT & QwenCleo-ASR (local), Faster-Whisper (local), Gemini (cloud) \\
+LLM & OpenRouter, OpenAI, Groq \\
+TTS & VoiceTut-TTS (local), Azure Speech (cloud), Edge TTS (cloud) \\
+VAD & Silero VAD, energy-based VAD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Provider availability depends on the installed dependencies, local model files, credentials and runtime configuration; the configuration is validated at start-up so that missing credentials are reported early.
+
+\section{Concurrency and Session Model}
+
+The backend is fully asynchronous. Blocking model inference never runs on the event loop: local STT engines use a \textbf{single-worker executor}, and the local GGUF models run in \textbf{separate native server processes} (audio.cpp), one for STT and one for TTS. Session state, including conversation history and pending actions, is held \textbf{in process}. For this reason the server runs Uvicorn with a single worker; scaling to several workers would require moving session state to a shared store (see Chapter~\ref{ch:conclusion}).
+%% =====================================================================
+\chapter{Real-Time Conversation Pipeline}
+\label{ch:pipeline}
+%% =====================================================================
+
+\section{Turn Workflow}
+
+A conversational \emph{turn} starts when the customer begins speaking and ends when the agent has finished its spoken answer (or has been interrupted). A typical voice interaction follows these steps:
+
+\begin{enumerate}
+  \item The client establishes a WebSocket connection to \code{/ws/voice}.
+  \item The backend initialises the voice session (selected voice, VAD state, conversation state).
+  \item The customer speaks into the microphone.
+  \item PCM audio frames are streamed to the backend.
+  \item VAD detects speech and decides when the utterance has ended.
+  \item The STT engine transcribes the recorded utterance.
+  \item The transcript is sent to the client (\code{transcript} event) and submitted to the agent.
+  \item The agent processes the request using its conversation state and knowledge base.
+  \item If necessary, the agent asks for clarification or prepares a tool action.
+  \item The response is streamed as text chunks (\code{agent_text} events).
+  \item Each speakable text chunk is passed to TTS as soon as it is complete.
+  \item Generated audio chunks are streamed back to the client.
+  \item The client plays the audio.
+  \item The session returns to the listening state.
+\end{enumerate}
+
+Figure~\ref{fig:sequence} shows the same turn as a sequence diagram, together with the latency intervals that are measured for every turn (Chapter~\ref{ch:results}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.86cm,y=-0.62cm,
+  life/.style={draw=black!30,dashed},
+  head/.style={box,minimum width=2.1cm,minimum height=0.75cm,font=\sffamily\footnotesize\bfseries},
+  msg/.style={arr,line width=0.6pt},
+  m/.style={font=\sffamily\scriptsize,fill=white,inner sep=1pt}]
+  \foreach \x/\n/\c in {0/Client/midgray,2.9/VAD/brand,5.6/STT/stt,8.3/Agent/agent,11.0/TTS/tts}
+    {\node[head,draw=\c,fill=\c!8] at (\x,0) {\n}; \draw[life] (\x,0.7) -- (\x,14.6);}
+  % audio streaming
+  \draw[msg] (0,1.5) -- node[m,above]{PCM frames (speech)} (2.9,1.5);
+  \draw[msg] (0,2.5) -- node[m,above]{PCM frames (silence)} (2.9,2.5);
+  \node[m,anchor=west,text=brand] at (3.05,3.25) {end of speech};
+  \draw[msg] (2.9,4) -- node[m,above]{utterance audio} (5.6,4);
+  \fill[stt!25] (5.5,4) rectangle (5.7,6);
+  \draw[msg] (5.6,6) -- node[m,above,pos=0.3]{transcript} (8.3,6);
+  \draw[msg,dashed] (5.6,6.6) -- node[m,above,pos=0.3]{\code{transcript} event} (0,6.6);
+  \fill[agent!25] (8.2,6) rectangle (8.4,8);
+  \draw[msg] (8.3,8) -- node[m,above]{chunk 1} (11.0,8);
+  \draw[msg,dashed] (8.3,8.6) -- node[m,above,pos=0.2]{\code{agent_text}} (0,8.6);
+  \fill[tts!25] (10.9,8) rectangle (11.1,10.2);
+  \draw[msg] (11.0,10.2) -- node[m,above,pos=0.15]{first audio chunk} (0,10.2);
+  \draw[msg] (8.3,11.2) -- node[m,above]{chunk 2 \ldots{} $n$} (11.0,11.2);
+  \draw[msg] (11.0,12.4) -- node[m,above,pos=0.15]{more audio chunks} (0,12.4);
+  \draw[msg,dashed] (2.9,13.6) -- node[m,above]{\code{state}: listening} (0,13.6);
+  % latency braces
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},line width=0.7pt,stt]
+    (12.0,6) -- node[m,right=6pt,text=stt]{\code{stt_ms}} (12.0,4);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},line width=0.7pt,agent]
+    (12.0,8) -- node[m,right=6pt,text=agent]{\code{agent_first_chunk_ms}} (12.0,6);
+  \draw[decorate,decoration={brace,amplitude=5pt,mirror},line width=0.7pt,tts]
+    (12.0,10.2) -- node[m,right=6pt,text=tts]{\code{tts_first_audio_ms}} (12.0,8);
+  \draw[decorate,decoration={brace,amplitude=6pt},line width=0.8pt,brand]
+    (-0.5,10.2) -- node[m,left=7pt,text=brand,align=right]{\code{e2e_ms}} (-0.5,4);
+\end{tikzpicture}
+\caption{Sequence of a single voice turn and the measured latency intervals}
+\label{fig:sequence}
+\end{figure}
+
+\section{Voice Activity Detection and Endpointing}
+
+Because the customer never presses a button, the system must decide by itself when an utterance starts and ends. VAD processes the incoming frames one by one and produces a speech probability (Silero) or an energy score (energy-based VAD). The following parameters, all configurable, control segmentation:
+
+\begin{table}[H]
+\centering
+\caption{VAD and audio parameters}
+\label{tab:vad}
+\small
+\begin{tabularx}{\linewidth}{@{}p{4.2cm} X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Effect} \\
+\midrule
+Sample rate, frame duration & Format and granularity of the audio frames analysed by VAD. \\
+Speech probability threshold & Minimum score for a frame to count as speech. \\
+Hysteresis & Separate start/stop thresholds so that the state does not flicker around the threshold. \\
+Minimum speech duration & Ignores very short noises (clicks, coughs) that are not real utterances. \\
+Silence duration & Trailing silence required before the utterance is considered finished (endpoint). \\
+Pre-roll duration & Audio kept from just before speech onset, so the first syllable is not cut off. \\
+Maximum utterance duration & Forces an endpoint for very long utterances to bound STT time. \\
+Barge-in minimum speech & Minimum speech needed to interrupt the agent, which avoids false interruptions from background noise or echo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The silence duration is a direct trade-off between responsiveness and accuracy: a short window answers faster but risks cutting customers off during natural pauses, which are frequent in spontaneous speech. Its value is added to the user-perceived latency (\code{e2e_with_silence_ms}, Section~\ref{sec:metrics}).
+
+\section{Streaming and Chunking}
+
+The pipeline avoids waiting for complete results wherever possible:
+
+\begin{itemize}
+  \item \textbf{Agent streaming.} The LLM response is streamed token by token. Text is forwarded to the client as \code{agent_text} events for display.
+  \item \textbf{Speakable chunks.} The chunker (\code{app/agent/chunker.py}) groups streamed text into speakable units, typically at sentence or clause boundaries, so that TTS receives text that can be pronounced naturally. Sending individual tokens would produce choppy prosody; waiting for the full response would add the whole generation time to the latency.
+  \item \textbf{Audio streaming.} Each chunk is synthesised as soon as it is ready, and PCM audio is sent to the client as binary WebSocket frames framed by \code{tts_chunk_start} and \code{tts_chunk_end} events. While the client plays chunk~1, the agent and TTS continue producing later chunks.
+  \item \textbf{Separate text and audio streams.} Text and audio travel independently, so the transcript of the answer can appear on screen before its audio is ready.
+\end{itemize}
+
+\section{Barge-In}
+\label{sec:bargein}
+
+Barge-in lets the customer interrupt the agent while it is thinking or speaking, as people do in real conversations. VAD keeps running while the agent responds. When it detects new speech longer than the barge-in minimum during an active response, the orchestrator:
+
+\begin{enumerate}
+  \item cancels the current turn;
+  \item stops the active TTS stream;
+  \item closes the current agent stream;
+  \item sends a \code{barge_in} event so the client stops playback immediately;
+  \item returns the session to listening, and processes the new utterance as the next turn.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=1.15cm,
+  st/.style={box,rounded corners=10pt,minimum width=2.5cm,minimum height=0.95cm}]
+  \node[st,draw=okgreen,fill=okgreen!8] (listen) {Listening};
+  \node[st,right=of listen,draw=stt,fill=stt!8] (trans) {Transcribing};
+  \node[st,right=of trans,draw=agent,fill=agent!8] (think) {Thinking};
+  \node[st,right=of think,draw=tts,fill=tts!8] (speak) {Speaking};
+  \draw[arr] (listen) -- node[lbl,above=3pt]{\scriptsize end of speech} (trans);
+  \draw[arr] (trans) -- node[lbl,above=3pt]{\scriptsize transcript} (think);
+  \draw[arr] (think) -- node[lbl,above=3pt]{\scriptsize first chunk} (speak);
+  \draw[arr] (speak.south) to[out=-110,in=-70,looseness=0.5] node[lbl,below]{\scriptsize playback finished} (listen.south);
+  \draw[arr,accent] (speak.north) to[out=110,in=70,looseness=0.42] node[lbl,above,text=accent]{\scriptsize barge-in: customer speaks $\rightarrow$ cancel TTS and agent stream} (listen.north);
+  \draw[arr,accent] (think.north) to[out=125,in=55,looseness=0.55] (listen.north east);
+\end{tikzpicture}
+\caption{Conceptual session states and barge-in transitions}
+\label{fig:states}
+\end{figure}
+
+Barge-in interacts with pending actions: an interrupted read-back must never count as a completed confirmation. These rules are described in Section~\ref{sec:bargeaction}.
+
+%% =====================================================================
+\chapter{Speech Processing}
+\label{ch:speech}
+%% =====================================================================
+
+Both speech layers use a shared engine interface, so the provider can change without modifying the orchestration logic. This chapter describes each engine and the design decisions behind it.
+
+\section{Speech-to-Text}
+
+\subsection{QwenCleo-ASR (local, GPU)}
+
+QwenCleo-ASR is an Arabic speech recognition model distributed as a GGUF file~\cite{qwencleo} and executed by the audio.cpp runtime~\cite{audiocpp}. The project uses the \textbf{Q8\_0} quantisation (about 2.48\,GB).
+
+\begin{itemize}
+  \item Local inference with CUDA acceleration when available; an optional CPU backend can be enabled with \code{QWENCLEO_ALLOW_CPU=true}.
+  \item The model runs inside a \textbf{separate native server process} (default port 18761), started and warmed up during application start-up and stopped on shutdown. Native crashes are therefore isolated from the Python process.
+  \item Requests go through a \textbf{single-worker executor}, keeping blocking work off the event loop. Concurrent inference is rejected while the worker is busy, and local timeouts are reported as \code{STTError}.
+  \item The Python driver detects CUDA to select the server backend; the actual inference runs inside audio.cpp.
+\end{itemize}
+
+\subsection{Faster-Whisper (local, CPU)}
+
+Faster-Whisper~\cite{fasterwhisper} is a CTranslate2 re-implementation of OpenAI Whisper~\cite{whisper}. It provides a local alternative that needs no cloud API and runs on CPU.
+
+\begin{itemize}
+  \item Model size, device, compute type, thread count and timeout are configurable; a typical CPU configuration is \code{base}, \code{cpu}, \code{int8}, 4 threads and a 30\,s timeout.
+  \item The model is loaded during warm-up; incoming PCM is converted to the expected format; the language is set to Arabic.
+  \item A single-worker executor runs the transcription. Overlapping requests are rejected while a previous inference is still running.
+\end{itemize}
+
+\begin{notebox}
+\textbf{Timeout behaviour.} An asynchronous timeout does not forcibly stop a running CPU inference thread. If a transcription times out, the worker may stay busy until the inference really finishes, and the next request may receive a ``worker busy'' error. This is intentional: it prevents two inferences from running concurrently on the same model instance.
+\end{notebox}
+
+\subsection{Gemini STT (cloud)}
+
+Gemini speech recognition~\cite{gemini} is used for hosted deployments that do not ship local model files. It requires a \code{GEMINI_API_KEY}; the model (default \code{gemini-3.5-transcribe}) and timeout are configurable. Cloud usage is subject to provider rate limits and quotas.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of STT providers}
+\label{tab:sttcompare}
+\small
+\begin{tabularx}{\linewidth}{@{}l X X X@{}}
+\toprule
+ & \textbf{QwenCleo-ASR} & \textbf{Faster-Whisper} & \textbf{Gemini} \\
+\midrule
+Runs on & Local GPU (CUDA) & Local CPU (or CUDA) & Cloud API \\
+Runtime & audio.cpp native server & CTranslate2 in-process & HTTPS \\
+Model size & 2.48\,GB (Q8\_0) & Configurable (\code{base}, \ldots) & -- \\
+Arabic focus & Arabic fine-tune & Multilingual & Multilingual \\
+Needs & GPU, GGUF, runtime & CPU and RAM & API key, quota \\
+Best for & Local low-latency setup & Development without GPU & Hosted deployment \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Text-to-Speech}
+
+\subsection{VoiceTut-TTS (local, GPU)}
+
+VoiceTut-TTS is a local Arabic TTS model, also in GGUF format (Q8\_0, about 1.35\,GB) and executed by audio.cpp.
+
+\begin{itemize}
+  \item GPU inference with \textbf{streaming PCM output}: audio is read from the speech endpoint as it is generated, so playback can start before the whole sentence is synthesised.
+  \item Runs in its \textbf{own} audio.cpp server process (default port 18762), independent of the STT server.
+  \item Configurable male and female speaker identifiers: \textbf{Mohammed} (male) and \textbf{Yasmin} (female) by default.
+  \item Separate first-chunk and total timeouts guard against a stalled synthesis.
+  \item CPU inference is disabled by default and can be enabled with \code{VOICETUT_ALLOW_CPU=true}.
+\end{itemize}
+
+\subsection{Azure Speech and Edge TTS (cloud)}
+
+Azure Speech Services~\cite{azure} and Edge TTS~\cite{edgetts} provide cloud-based Arabic synthesis for deployments without a GPU. The voice is configurable through the application settings.
+
+\section{Male and Female Voice Support}
+
+Voice selection is part of the session: the client sends the customer's choice over the voice WebSocket, and the TTS engine maps it to the configured speaker of the active provider (for VoiceTut, \code{VOICETUT_MALE_VOICE} and \code{VOICETUT_FEMALE_VOICE}). A default can be set with \code{DEFAULT_VOICE}. Because the mapping lives in configuration, a different speaker can be used without code changes, provided it is supported by the installed model.
+
+\section{Native Runtime Isolation}
+
+Running the two GGUF models in separate audio.cpp processes, rather than inside the Python interpreter, was a deliberate design decision:
+
+\begin{itemize}
+  \item a crash or memory error in native code cannot bring down the FastAPI application;
+  \item STT and TTS can work at the same time without competing for one Python thread;
+  \item each process is started, health-checked and stopped by the application life cycle, so the system behaves like a single service.
+\end{itemize}
+
+The combined size of the two models is about 3.83\,GB (3.56\,GiB). On the development machine, an NVIDIA RTX 4060 with 8\,GB of VRAM, both processes are loaded at start-up, so the remaining VRAM headroom depends on runtime allocations.
+%% =====================================================================
+\chapter{AI Agent and Tool Execution}
+\label{ch:agent}
+%% =====================================================================
+
+\section{Role of the Agent}
+
+The agent is the ``customer service representative'' of the system. For every transcribed request it decides how to respond. The possible outcomes are:
+
+\begin{itemize}
+  \item \textbf{answer directly} from general conversational ability (greetings, simple follow-ups);
+  \item \textbf{answer from the FAQ} knowledge base when the request matches a supported question;
+  \item \textbf{ask for clarification} when information is missing or the request is ambiguous;
+  \item \textbf{prepare a customer-facing action}, such as emailing a summary, which then goes through the confirmation protocol (Chapter~\ref{ch:safety});
+  \item \textbf{escalate to human support} through Telegram when the request cannot be resolved, rather than generating an unsupported answer.
+\end{itemize}
+
+\section{LangGraph Workflow}
+
+The agent is implemented with LangGraph~\cite{langgraph}, which models the processing of a turn as a graph of nodes that share a typed state. Figure~\ref{fig:graphflow} shows the workflow.
+
+\diagramimage[0.78\linewidth]{images/graph_flow}{Agent workflow implemented with LangGraph}{fig:graphflow}
+
+\begin{description}[style=nextline,leftmargin=0.6cm,font=\normalfont\bfseries\color{brand}]
+  \item[Load Session Context]
+  Loads the conversation history and any pending action for the session, so follow-up questions are understood without the customer repeating information.
+  \item[Retrieve FAQ]
+  Looks up the FAQ entries relevant to the current request and adds them to the context given to the LLM.
+  \item[Understand Customer Request]
+  The LLM interprets the request in the light of the history and the retrieved knowledge, including dialectal and informal phrasing.
+  \item[Determine Next Action]
+  A routing step decides between a normal conversational answer and an external action. This is where intent-based routing happens.
+  \item[Generate Answer (normal conversation)]
+  Produces the response text, which is streamed to the chunker and TTS.
+  \item[Prepare Action $\rightarrow$ Guardrails $\rightarrow$ Execute Email / Telegram (external action)]
+  The intended action is created as a structured, pending object; the guardrails check whether it may run; only then does the corresponding tool execute it.
+\end{description}
+
+Making the routing explicit in a graph, instead of leaving everything to free-form tool calling, keeps the safety-relevant path (prepare, check, execute) in deterministic code that can be unit-tested.
+
+\section{Conversation State and Multi-Turn Context}
+
+The agent state (\code{app/agent/state.py}) is kept per session. It contains the conversation history, the retrieved context, and the registry of pending and completed actions with their identifiers and statuses. Keeping actions in the state, rather than only in the LLM's text, is what allows the backend to verify confirmations independently of what the model says.
+
+\section{Prompting}
+
+The prompts (\code{app/agent/prompts.py}) define the agent's persona and rules: act as a polite, professional customer service representative; understand Egyptian Arabic and MSA; answer in natural Arabic suitable for speech (short sentences, no formatting that cannot be spoken); rely on the knowledge base for factual answers; ask for clarification instead of guessing; and escalate when the issue cannot be resolved. Because responses are spoken, the prompts favour short answers, which also reduces generation time and latency.
+
+\section{FAQ Knowledge Base}
+
+The initial knowledge base is a JSON file of Arabic questions and answers, \code{app/data/faq_ar.json}. Loading and schema validation are implemented in \code{app/agent/kb.py}; each entry must have a valid identifier. For the size of this knowledge base, retrieval does not need a separate vector database, which keeps the system simple and avoids an extra service and embedding latency. To add information:
+
+\begin{enumerate}
+  \item add the new entry to \code{faq_ar.json} following the existing schema, with a valid identifier;
+  \item run the relevant tests;
+  \item restart or reload the application so the updated knowledge base is loaded.
+\end{enumerate}
+
+\section{LLM Configuration}
+
+The LLM provider and model are selected through environment variables, independently of the rest of the application:
+
+\begin{table}[H]
+\centering
+\caption{Agent configuration variables}
+\label{tab:llmcfg}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Variable} & \textbf{Purpose} \\
+\midrule
+\code{AGENT_BACKEND} & Selects the agent implementation (graph agent or development stub) \\
+\code{LLM_PROVIDER} & OpenRouter, OpenAI or Groq \\
+\code{LLM_MODEL} & Model identifier \\
+\code{LLM_BASE_URL} & Optional custom API endpoint \\
+\code{LLM_MAX_OUTPUT_TOKENS} & Maximum generated tokens (keeps spoken answers short) \\
+\code{LLM_TIMEOUT_SEC} & Request timeout \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Tool Integrations}
+
+\subsection{Email (Gmail / SMTP)}
+
+The email tool (\code{app/agent/tools/email.py}) sends customer-facing messages over SMTP using a Gmail sender account and an application password stored on the server. Typical uses are a summary of the conversation, a confirmation of a request, or a follow-up. Because the message goes to the customer, it is a \textbf{confirmation-protected} action: it is executed only after the read-back and confirmation protocol of Chapter~\ref{ch:safety}.
+
+\subsection{Telegram (Bot API)}
+
+The Telegram tool (\code{app/agent/tools/telegram.py}) uses the Telegram Bot API~\cite{telegram} to notify the internal support team when a request needs human intervention. The bot token and the support chat identifier are server-side settings, so the destination cannot be changed by the conversation. Because the escalation is an \textbf{internal} notification, it does not require customer confirmation.
+
+%% =====================================================================
+\chapter{Confirmation and Safety Guardrails}
+\label{ch:safety}
+%% =====================================================================
+
+\begin{reqbox}{Requirement from the brief}
+Email and Telegram capabilities ``should be implemented through tools or APIs that the agent can invoke when needed. Appropriate safeguards should be applied to prevent unauthorized or unintended messages.''
+\end{reqbox}
+
+\section{Risks Addressed}
+
+An agent that can send messages on behalf of a company introduces risks that do not exist in a pure chatbot. The guardrails (\code{app/agent/tools/guardrails.py}) were designed against the following failure modes:
+
+\begin{table}[H]
+\centering
+\caption{Risks and the corresponding safeguards}
+\label{tab:risks}
+\small
+\begin{tabularx}{\linewidth}{@{}X X@{}}
+\toprule
+\textbf{Risk} & \textbf{Safeguard} \\
+\midrule
+The LLM decides to send an email the customer never approved (hallucinated or misunderstood intent). & Actions are created as \emph{pending}; execution requires a backend-validated confirmation. The LLM cannot bypass the check. \\
+The customer says ``yes'' to something they did not hear completely. & A confirmation is only valid if the read-back was \emph{fully played}; an interrupted read-back must be repeated. \\
+A ``yes'' intended for one action authorises another. & Each confirmation is bound to a specific \emph{action ID}. \\
+The same action is executed twice (retries, race conditions). & An atomic \emph{claim} step: only one execution attempt can move an action to \code{EXECUTING}. \\
+Session clean-up or disconnection triggers pending actions. & Clean-up never executes pending actions; unconfirmed actions are discarded. \\
+A conversation redirects escalations to another chat. & The Telegram destination comes from server configuration only. \\
+Real messages are sent during testing. & \code{DRY_RUN=true} disables real side effects. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Action Life Cycle}
+
+Every confirmation-protected action is a small state machine (Figure~\ref{fig:emailflow}).
+
+\diagramimage[0.8\linewidth]{images/email_execution_flow}{Life cycle of a confirmation-protected email action}{fig:emailflow}
+
+\begin{table}[H]
+\centering
+\caption{Action states}
+\label{tab:actionstates}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{State} & \textbf{Meaning} \\
+\midrule
+\code{PENDING_CONFIRMATION} & Action created by the agent, waiting for the customer's approval. \\
+\code{CONFIRMED} & A valid spoken confirmation was received after a complete read-back, and the application validated it. \\
+\code{EXECUTING} & The tool has claimed the action; only one execution attempt can claim it. \\
+\code{SENT} & The message was delivered successfully. \\
+\code{FAILED} & Execution failed (for example an SMTP error); the failure is logged. \\
+Cancelled & The action was cancelled before execution started. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Read-Back and Confirmation Protocol}
+
+Before sending an email or performing any other confirmation-protected action, the system follows the protocol of Figure~\ref{fig:confirm}:
+
+\begin{enumerate}
+  \item the agent prepares the intended action;
+  \item the application generates a \textbf{read-back} describing the recipient and the content;
+  \item the read-back is delivered to the customer through TTS;
+  \item the customer is asked to confirm;
+  \item the application verifies that the confirmation is valid: it refers to the correct action ID and the read-back was played in full;
+  \item the action is executed only after this authorisation.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.7cm]
+  \node[box,minimum width=3.4cm] (prep) {Agent prepares action\\\scriptsize status: \code{PENDING_CONFIRMATION}};
+  \node[box,below=of prep,minimum width=3.4cm] (rb) {Generate read-back\\\scriptsize recipient + content};
+  \node[box,below=of rb,minimum width=3.4cm,draw=tts,fill=tts!8] (play) {Play read-back via TTS};
+  \node[decision,below=0.6cm of play] (full) {Fully\\played?};
+  \node[box,below=0.6cm of full,minimum width=3.4cm] (ask) {Ask customer to confirm};
+  \node[decision,below=0.6cm of ask] (valid) {Valid confirmation\\for this action ID?};
+  \node[good,below=0.6cm of valid,minimum width=3.4cm] (exec) {\code{CONFIRMED} $\rightarrow$ claim $\rightarrow$\\execute tool};
+  \node[warn,right=1.6cm of full,minimum width=3cm] (repeat) {Barge-in: read-back\\incomplete, repeat it};
+  \node[bad,right=1.6cm of valid,minimum width=3cm] (cancel) {Do not execute\\\scriptsize stay pending / cancel};
+  \draw[arr] (prep) -- (rb);
+  \draw[arr] (rb) -- (play);
+  \draw[arr] (play) -- (full);
+  \draw[arr] (full) -- node[lbl,right]{yes} (ask);
+  \draw[arr] (ask) -- (valid);
+  \draw[arr] (valid) -- node[lbl,right]{yes} (exec);
+  \draw[arr] (full) -- node[lbl,above]{no} (repeat);
+  \draw[arr] (repeat.north) |- (play.east);
+  \draw[arr] (valid) -- node[lbl,above]{no} (cancel);
+\end{tikzpicture}
+\caption{Read-back and confirmation protocol for customer-facing actions}
+\label{fig:confirm}
+\end{figure}
+
+\begin{keybox}{Design principle: the backend, not the LLM, authorises actions}
+The language model can \emph{propose} an action and can interpret the customer's answer, but the decision to execute is made by deterministic backend code that checks the action ID, the playback state and the action status. Even if the model were manipulated into claiming that the customer agreed, the tool would refuse to run without a valid confirmation record.
+\end{keybox}
+
+\section{Barge-In and Pending Actions}
+\label{sec:bargeaction}
+
+Barge-in and confirmation interact, because a customer can interrupt the read-back itself. The following invariants hold:
+
+\begin{itemize}
+  \item pending, unconfirmed actions never execute because of an interruption;
+  \item incomplete playback never counts as a completed read-back, so the read-back is repeated before approval is accepted;
+  \item the session keeps a consistent confirmation state across interruptions;
+  \item session clean-up (for example when the WebSocket disconnects) never executes pending actions.
+\end{itemize}
+
+\section{Human Escalation}
+
+When the agent cannot resolve a request, for example a complaint outside the knowledge base or a problem that needs account access, it sends an internal Telegram notification to the support chat configured on the server. The customer is informed that a human colleague will follow up. This satisfies the brief's requirement that the agent ``recognize when a problem requires escalation to a human representative rather than generating unsupported answers''.
+
+\section{Dry-Run Mode and Audit Logging}
+
+With \code{DRY_RUN=true}, external actions run in dry-run mode: the full flow (preparation, read-back, confirmation, claim) is exercised, but no real email or Telegram message is sent. This was used throughout development and testing. Tool executions and confirmation state changes are written to JSONL \textbf{audit logs} under \code{logs/}, which makes it possible to reconstruct after the fact why an action was or was not executed.
+%% =====================================================================
+\chapter{Implementation}
+\label{ch:impl}
+%% =====================================================================
+
+\section{Technology Stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology stack}
+\label{tab:stack}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Area} & \textbf{Technology} \\
+\midrule
+Backend & Python, FastAPI, Uvicorn \\
+Communication & WebSockets (binary PCM + JSON events) \\
+Agent orchestration & LangGraph \\
+Language models & OpenAI, OpenRouter, Groq \\
+Local STT & QwenCleo-ASR (GGUF, audio.cpp), Faster-Whisper \\
+Cloud STT & Gemini \\
+Local TTS & VoiceTut-TTS (GGUF, audio.cpp) \\
+Cloud TTS & Azure Speech, Edge TTS \\
+VAD & Silero VAD, energy-based VAD \\
+Validation and settings & Pydantic \\
+Email / notifications & SMTP (Gmail) / Telegram Bot API \\
+Testing & pytest \\
+Dependency management & uv (pip also supported) \\
+Deployment & Docker, Docker Compose \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Project Structure}
+
+\begin{lstlisting}[language={},caption={Repository layout},label={lst:tree}]
+arabic-voice-agent/
+|-- .env.example          requirements.txt        requirements-gpu.txt
+|-- Dockerfile            Dockerfile.gpu          docker-compose.yml
+|-- README.md
+|-- app/
+|   |-- main.py           # app start-up, warm-up, routing, shutdown
+|   |-- configs.py        # Pydantic settings
+|   |-- contracts.py      # shared interfaces and data structures
+|   |-- api/
+|   |   |-- ws_voice.py   # /ws/voice  real-time audio conversation
+|   |   |-- ws_text.py    # /ws/text   text-only agent interface
+|   |   `-- health.py     # health and metrics
+|   |-- pipeline/
+|   |   |-- orchestrator.py  vad.py  latency.py
+|   |   |-- stt/  base.py  qwencleo.py  faster_whisper.py  cloud.py
+|   |   `-- tts/  base.py  voicetut.py  cloud.py
+|   |-- agent/
+|   |   |-- graph.py  state.py  chunker.py  prompts.py  kb.py
+|   |   `-- tools/  guardrails.py  email.py  telegram.py
+|   `-- data/faq_ar.json  # Arabic FAQ knowledge base
+|-- static/               # browser voice client
+|-- tests/                # automated tests (pytest)
+|-- scripts/              # evaluation and benchmarking scripts
+|-- dev/                  # development-only stub agent (not in Docker image)
+|-- QwenCleo/  models/  runtime/  voices/   # local model assets (not in Git)
+`-- logs/                 # runtime, latency and audit logs (not in Git)
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\caption{Responsibilities of the main directories}
+\label{tab:dirs}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Directory} & \textbf{Responsibility} \\
+\midrule
+\code{app/api/} & HTTP and WebSocket endpoints \\
+\code{app/pipeline/} & Audio processing, orchestration and latency tracking \\
+\code{app/pipeline/stt/}, \code{tts/} & Speech recognition and synthesis providers \\
+\code{app/agent/} & Agent workflow, prompts, state, chunking and tools \\
+\code{app/data/} & FAQ knowledge base \\
+\code{static/} & Browser-based voice client \\
+\code{tests/} & Automated tests \\
+\code{scripts/} & Evaluation and benchmarking scripts \\
+\code{dev/} & Development-only stub implementations \\
+\code{QwenCleo/} & Local model weights, native runtime and reference voices \\
+\code{logs/} & Runtime logs and evaluation outputs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{WebSocket API}
+
+\subsection{Voice WebSocket: \code{/ws/voice}}
+
+The voice endpoint carries the real-time audio conversation. It receives PCM audio frames and control messages from the client, and sends two kinds of messages back: \textbf{binary frames} containing PCM audio, and \textbf{JSON events} describing what is happening. The client must distinguish the two. Its responsibilities are receiving audio, VAD, transcription, agent interaction, streaming synthesised audio, voice selection, barge-in and session management.
+
+\begin{table}[H]
+\centering
+\caption{Events sent by the voice WebSocket}
+\label{tab:events}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Event} & \textbf{Purpose} \\
+\midrule
+\code{state} & Current session state (e.g.\ listening, thinking, speaking) \\
+\code{transcript} & Recognised customer speech \\
+\code{agent_text} & Generated assistant text (streamed) \\
+\code{agent_event} & Non-text agent events, such as an action awaiting confirmation \\
+\code{tts_chunk_start} & Announces a new audio chunk \\
+\code{tts_chunk_end} & Announces the end of an audio chunk \\
+\code{barge_in} & The current turn was interrupted; the client must stop playback \\
+\code{error} & A processing failure (e.g.\ STT timeout, provider error) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Text WebSocket: \code{/ws/text}}
+
+A text-only interface to the same agent. It was used extensively to test agent behaviour, prompts, routing and guardrails independently of microphone input, STT and TTS.
+
+\subsection{Health and Metrics}
+
+The health module (\code{app/api/health.py}) exposes the application health and metrics. In the GPU deployment, the health response reports the device used by each engine; both \code{stt.device} and \code{tts.device} should show \code{cuda:0}. FastAPI also generates interactive API documentation at \code{/docs}.
+
+\section{Configuration}
+
+Configuration is loaded and validated with Pydantic settings from environment variables (a local \code{.env} file). \code{app/configs.py} and \code{.env.example} are the source of truth for variable names and defaults; the main groups are listed in Appendix~\ref{app:env}. Validation at start-up means that a missing key for the selected provider is reported immediately rather than in the middle of a conversation.
+
+\section{Integration of the Speech Pipeline with the Agent}
+
+Connecting STT and TTS to the agent was the central integration task. The orchestrator submits the transcript to the agent and consumes the agent's \emph{asynchronous stream} of text. Each piece of text goes through the chunker; every completed speakable chunk is handed to the TTS engine immediately, and the resulting audio is forwarded to the client while the agent keeps generating. The same cancellation path is used everywhere: on barge-in, the orchestrator cancels the turn task, which closes the agent stream and stops the TTS stream, and the session returns to listening with a consistent state. Agent events, such as an action awaiting confirmation, flow through the same channel so that the read-back is spoken by TTS and its playback state can be tracked.
+
+\section{Web Client}
+
+The browser client in \code{static/} is served by FastAPI at the root URL. It:
+
+\begin{itemize}
+  \item requests microphone permission and captures audio in the browser;
+  \item streams PCM frames to \code{/ws/voice};
+  \item lets the customer choose a male or female voice;
+  \item plays the returned PCM audio chunks in order, and stops immediately on a \code{barge_in} event;
+  \item displays the session state, the customer's transcript, the agent's streamed answer and other events, such as actions awaiting confirmation and errors.
+\end{itemize}
+
+%% =====================================================================
+\chapter{User Interface and System Demonstration}
+\label{ch:ui}
+%% =====================================================================
+
+This chapter walks through the application as a customer and as an operator see it. Each figure is followed by an explanation of the feature it demonstrates.
+
+\begin{notebox}
+\textbf{Adding the screenshots.} Create a folder named \code{screens} in the Overleaf project and upload each image with the file name shown in its placeholder (PNG or JPG). The placeholder is replaced automatically on the next compile. Unused figures can be deleted from this chapter.
+\end{notebox}
+
+\section{Main Voice Interface}
+
+\screenshot{home}{Main voice interface of the web client}
+
+The main screen is what a customer sees when opening the hosted application. It contains the microphone control used to start the session, the voice selector, the session state indicator, and the conversation area where transcripts and answers appear. Once the session starts, the customer simply speaks; there is no push-to-talk button, because VAD detects the beginning and end of each utterance automatically.
+
+\section{Male and Female Voice Selection}
+
+\screenshot[0.6\linewidth]{voice_select}{Selecting a male or female voice}
+
+The customer can choose between the male voice (\emph{Mohammed}) and the female voice (\emph{Yasmin}). The choice is sent to the backend and applied to all subsequent responses in the session, which satisfies requirement D of the brief.
+
+\section{Live Conversation}
+
+\screenshot{conversation}{A multi-turn conversation in Egyptian Arabic}
+
+The conversation view shows the recognised speech of the customer (\code{transcript} events) and the agent's answers as they are streamed (\code{agent_text} events). The example demonstrates multi-turn context: the follow-up question is understood without the customer repeating information from the earlier turn, and the FAQ knowledge base is used to answer.
+
+\section{Barge-In}
+
+\screenshot{barge_in}{Interrupting the agent while it is speaking (barge-in)}
+
+When the customer starts speaking while the agent is answering, the interface receives a \code{barge_in} event, stops audio playback immediately, and returns to the listening state. The new utterance is processed as the next turn.
+
+\section{Confirmation Read-Back}
+
+\screenshot{confirmation}{Read-back of a pending email action awaiting the customer's confirmation}
+
+Before an email is sent, the agent reads back the recipient and the content and asks the customer to confirm. The action is shown as pending until a valid confirmation is received after the read-back has been fully played (Chapter~\ref{ch:safety}).
+
+\section{Email Delivered to the Customer}
+
+\screenshot{email_received}{Email received by the customer after confirmation}
+
+After confirmation, the email tool sends the message through Gmail SMTP. The screenshot shows the message as received in the customer's inbox.
+
+\section{Telegram Escalation}
+
+\screenshot[0.6\linewidth]{telegram_escalation}{Escalation notification received by the support team on Telegram}
+
+When the agent cannot resolve a request, the support team receives a Telegram notification in the server-configured support chat, so a human representative can follow up.
+
+\section{API Documentation and Health Check}
+
+\screenshot{swagger_docs}{Interactive FastAPI documentation at /docs}
+
+\screenshot{health}{Health endpoint reporting the status and devices of the engines}
+
+FastAPI generates interactive documentation for the HTTP endpoints. The health endpoint reports the status of the application and its engines; in the GPU configuration both STT and TTS report \code{cuda:0}.
+
+\section{Docker Deployment}
+
+\screenshot{docker}{Running the application with Docker Compose}
+
+The application starts with a single \code{docker compose up --build} command. The logs show the models being loaded and warmed up before the server accepts connections.
+
+\section{Test Results}
+
+\screenshot{pytest}{Result of running the automated test suite with pytest}
+
+The hermetic test suite runs without a GPU or live credentials (Chapter~\ref{ch:testing}).
+
+\section{GitHub Collaboration}
+
+\screenshot{github_branches}{Feature branches and merges in the GitHub repository}
+
+The repository history shows the feature branches used by both team members and their integration into the main branch.
+%% =====================================================================
+\chapter{Testing}
+\label{ch:testing}
+%% =====================================================================
+
+\section{Testing Strategy}
+
+Both team members tested the codebase \textbf{function by function} with pytest~\cite{pytest}: every module received unit tests for its individual functions, followed by tests of the interactions between components (agent streaming, orchestration, WebSocket sessions). The suite is split into two groups:
+
+\begin{description}[style=nextline,leftmargin=0.6cm,font=\normalfont\bfseries\color{brand}]
+  \item[Hermetic tests (default)]
+  Run without a GPU, model files or live API credentials. External providers (LLM, STT, TTS, SMTP, Telegram) are replaced by test doubles, and actions run in dry-run mode. These tests are fast and deterministic, and can run on any machine or in CI.
+  \item[Live tests (\code{-m live})]
+  Exercise real providers and may require API credentials, local model files, GPU access and the availability of external services.
+\end{description}
+
+\begin{lstlisting}[language=bash,caption={Running the test suites}]
+# Hermetic suite: no GPU or live credentials needed
+uv run pytest -q
+
+# Live tests against real providers and models
+uv run pytest -q -m live
+\end{lstlisting}
+
+\section{Test Coverage by Area}
+
+\begin{table}[H]
+\centering
+\caption{Areas covered by the automated tests}
+\label{tab:testareas}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.9cm} p{4.5cm} X@{}}
+\toprule
+\textbf{Area} & \textbf{Module(s)} & \textbf{What is verified} \\
+\midrule
+Shared contracts & \code{contracts.py} & Data structures and interfaces behave as specified. \\
+Agent streaming & \code{agent/graph.py} & The agent yields text incrementally and terminates cleanly, including on cancellation. \\
+Conversation state & \code{agent/state.py} & History and pending actions are stored and updated per session. \\
+Confirmation guardrails & \code{tools/guardrails.py} & Actions execute only with a valid confirmation bound to the right action ID, after a complete read-back. \\
+Tool authorisation & \code{tools/email.py}, \code{telegram.py} & Email requires confirmation; escalation does not; single claim prevents double execution. \\
+Text chunking & \code{agent/chunker.py} & Streamed text is split into well-formed speakable chunks. \\
+Knowledge base & \code{agent/kb.py} & FAQ file is loaded and validated; invalid entries are rejected. \\
+VAD & \code{pipeline/vad.py} & Speech onset, endpointing, minimum durations and pre-roll. \\
+Barge-in & \code{pipeline/orchestrator.py} & Interruptions cancel TTS and agent streams and leave a consistent state. \\
+STT / TTS interfaces & \code{stt/}, \code{tts/} & Engines honour the shared interfaces; busy-worker and timeout handling. \\
+WebSocket life cycle & \code{api/ws_voice.py}, \code{ws_text.py} & Session set-up, event sequence, disconnection and clean-up. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Safety-Critical Test Cases}
+
+Because the guardrails protect against unintended messages, they received particular attention. Representative scenarios include:
+
+\begin{itemize}
+  \item a positive answer when no read-back was played does not authorise the action;
+  \item a positive answer after an \emph{interrupted} read-back does not authorise the action; the read-back is repeated;
+  \item a confirmation referring to a different action ID is rejected;
+  \item two concurrent execution attempts result in exactly one execution;
+  \item closing the session with a pending action does not execute it;
+  \item a Telegram escalation is sent without customer confirmation, to the server-configured chat only.
+\end{itemize}
+
+\section{STT and TTS Evaluation Scripts}
+
+In addition to pytest, the \code{scripts/} directory contains evaluation tools:
+
+\begin{itemize}
+  \item \code{scripts/generate_audio_files.py} generates synthetic Arabic clips with Edge TTS. These are \textbf{smoke-test} recordings: they verify that the transcription pipeline works end to end, but they are not a valid basis for measuring accuracy on real Egyptian speech.
+  \item \code{scripts/tts_probe.py} benchmarks synthesis (Section~\ref{sec:ttsbench}).
+\end{itemize}
+
+%% =====================================================================
+\chapter{Experiments and Results}
+\label{ch:results}
+%% =====================================================================
+
+\begin{reqbox}{Requirement from the brief}
+``The system must respond to customers as quickly as possible, with a target latency of less than 3 seconds from the end of the user's spoken request to the beginning of the generated voice response [\ldots] Teams must measure and report the actual response latency during testing.''
+\end{reqbox}
+
+\section{Measurement Methodology}
+\label{sec:metrics}
+
+Latency is measured inside the application by \code{app/pipeline/latency.py}, which records timestamps for the key events of every turn (end of speech, STT completion, first agent chunk, first generated audio, agent completion) and writes one JSON record per turn to a JSONL log under \code{logs/}. Measuring inside the server removes network and browser effects from the stage timings and makes every turn of every session available for analysis. Table~\ref{tab:metrics} defines the recorded metrics.
+
+\begin{table}[H]
+\centering
+\caption{Latency metrics recorded for each turn}
+\label{tab:metrics}
+\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Field} & \textbf{Definition} \\
+\midrule
+\code{stt_ms} & Time from the end of the utterance to the completed transcript. \\
+\code{agent_first_chunk_ms} & Time from the transcript to the first text chunk produced by the agent. \\
+\code{tts_first_audio_ms} & Time from the first agent chunk to the first synthesised audio chunk. \\
+\code{e2e_ms} & End of utterance to first audio; equal to the sum of the three stages above. \\
+\code{e2e_with_silence_ms} & \code{e2e_ms} plus the trailing-silence window that VAD waits for before closing the utterance. This is the delay the customer actually perceives after they stop talking, and the quantity that corresponds to the 3-second requirement. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Listing~\ref{lst:latency} shows a real record from the latency log.
+
+\begin{lstlisting}[language=json,caption={Latency record of a measured turn (JSONL)},label={lst:latency}]
+{"ts": "2026-11-28T02:08:13.928389+00:00",
+ "session_id": "4a1339a0e034444994fb99e3fd31c244",
+ "turn": 2,
+ "stt_ms": 4579.9,
+ "agent_first_chunk_ms": 1785.8,
+ "tts_first_audio_ms": 7032.3,
+ "e2e_ms": 13398.0,
+ "e2e_with_silence_ms": 13848.0}
+\end{lstlisting}
+
+\textbf{Configuration of this run:} \fillin{STT provider / LLM provider and model / TTS provider / hardware}.
+
+\section{Results}
+
+Table~\ref{tab:latencyresult} breaks the measured turn down by stage, and Figure~\ref{fig:latencybar} compares it with the 3-second target.
+
+\begin{table}[H]
+\centering
+\caption{Latency breakdown of the measured turn (session \code{4a1339a0...}, turn 2)}
+\label{tab:latencyresult}
+\begin{tabular}{@{}l r r@{}}
+\toprule
+\textbf{Stage} & \textbf{Time (ms)} & \textbf{Share of \code{e2e_ms}} \\
+\midrule
+\textcolor{stt}{\rule{7pt}{7pt}}\; Speech-to-text (\code{stt_ms}) & 4\,579.9 & 34.2\% \\
+\textcolor{agent}{\rule{7pt}{7pt}}\; Agent first chunk (\code{agent_first_chunk_ms}) & 1\,785.8 & 13.3\% \\
+\textcolor{tts}{\rule{7pt}{7pt}}\; TTS first audio (\code{tts_first_audio_ms}) & 7\,032.3 & 52.5\% \\
+\midrule
+\textbf{End-to-end} (\code{e2e_ms}) & \textbf{13\,398.0} & 100.0\% \\
+\textcolor{silence}{\rule{7pt}{7pt}}\; End-of-speech silence window & 450.0 & -- \\
+\textbf{Perceived latency} (\code{e2e_with_silence_ms}) & \textbf{13\,848.0} & -- \\
+\midrule
+Target (brief) & $<$\,3\,000 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked,
+  width=0.8\linewidth, height=4.6cm,
+  bar width=0.62cm,
+  xmin=0, xmax=15000,
+  ytick=data,
+  symbolic y coords={Proposed budget,Measured turn},
+  enlarge y limits=0.45,
+  xlabel={Time after the customer stops speaking (ms)},
+  xlabel style={font=\sffamily\small},
+  ticklabel style={font=\sffamily\small},
+  scaled x ticks=false,
+  xticklabel={\pgfmathprintnumber[1000 sep={\,}]{\tick}},
+  legend style={at={(0.5,1.04)},anchor=south,legend columns=4,font=\sffamily\scriptsize,draw=none},
+  axis lines*=left,
+  xmajorgrids, grid style={black!10},
+  clip=false,
+]
+\addplot[fill=silence,draw=white] coordinates {(450,Measured turn) (450,Proposed budget)};
+\addplot[fill=stt,draw=white] coordinates {(4579.9,Measured turn) (800,Proposed budget)};
+\addplot[fill=agent,draw=white] coordinates {(1785.8,Measured turn) (900,Proposed budget)};
+\addplot[fill=tts,draw=white] coordinates {(7032.3,Measured turn) (700,Proposed budget)};
+\legend{Silence window,STT,Agent first chunk,TTS first audio}
+\draw[accent,line width=1.1pt,dashed] (axis cs:3000,{[normalized]-0.45}) -- (axis cs:3000,{[normalized]1.45});
+\node[font=\sffamily\scriptsize\bfseries,text=accent,anchor=west] at (axis cs:3080,{[normalized]0.5}) {3\,s target};
+\node[font=\sffamily\scriptsize\bfseries,anchor=west] at (axis cs:13900,{[normalized]1}) {13.85\,s};
+\node[font=\sffamily\scriptsize\bfseries,anchor=west] at (axis cs:3100,{[normalized]0}) {2.85\,s};
+\end{axis}
+\end{tikzpicture}
+\caption{Measured perceived latency compared with the 3-second target and the proposed latency budget}
+\label{fig:latencybar}
+\end{figure}
+
+\section{Analysis}
+
+\begin{keybox}{Summary}
+In the measured turn, the customer waited \textbf{13.85\,s} after they stopped speaking before hearing the response, about \textbf{4.6 times} the 3-second target. This configuration does \textbf{not} meet the latency requirement. TTS first audio is the largest contributor (52.5\%), followed by STT (34.2\%); the agent's first chunk (13.3\%) is the smallest.
+\end{keybox}
+
+\paragraph{The stages before first audio are fully sequential.} The end-to-end time equals the sum of the three stage times exactly ($4579.9 + 1785.8 + 7032.3 = 13398.0$\,ms). Streaming already overlaps work \emph{after} the first audio chunk (later chunks are generated while earlier ones play), but nothing overlaps before it. Every millisecond saved in any stage therefore reduces perceived latency by the same amount, and the largest stages offer the largest gains.
+
+\paragraph{TTS first audio (7.0\,s) is the main bottleneck.} The interval covers the synthesis of the first speakable chunk until its first audio arrives. Its length can come from several sources: the length of the first chunk (if the chunker waits for a long first sentence, synthesis cannot start early), the synthesis speed of the provider on the hardware used (a real-time factor above 1 makes every chunk slow), network round trips for a cloud provider, or timeouts and retries. The benchmark of Section~\ref{sec:ttsbench} separates these causes.
+
+\paragraph{STT (4.6\,s) is the second bottleneck.} For a typical short customer utterance, 4.6\,s of transcription points to CPU inference or a slow cloud round trip rather than GPU inference. Running QwenCleo-ASR on the GPU, or a smaller \code{int8} Faster-Whisper model, should reduce it substantially.
+
+\paragraph{The agent (1.8\,s) is the closest to its budget.} Time to first chunk depends mainly on the provider and model, the length of the prompt (system prompt, history and FAQ context) and network latency.
+
+\paragraph{Silence window (450\,ms).} The endpointing delay is small compared with the other stages, but it consumes 15\% of the 3-second budget, so it must be included in any optimisation plan.
+
+\section{Latency Budget and Optimisation Plan}
+
+To meet the requirement, the 3-second target must be divided between the stages. Table~\ref{tab:budget} proposes such a budget, leaving a 150\,ms margin, and Table~\ref{tab:optim} lists the techniques planned for each stage. These are \emph{proposed} measures; their effect has to be confirmed by new measurements.
+
+\begin{table}[H]
+\centering
+\caption{Proposed latency budget (ms)}
+\label{tab:budget}
+\begin{tabular}{@{}l r r r@{}}
+\toprule
+\textbf{Stage} & \textbf{Measured} & \textbf{Budget} & \textbf{Reduction needed} \\
+\midrule
+Silence window & 450.0 & 450 & 0.0 \\
+Speech-to-text & 4\,579.9 & 800 & 3\,779.9 \\
+Agent first chunk & 1\,785.8 & 900 & 885.8 \\
+TTS first audio & 7\,032.3 & 700 & 6\,332.3 \\
+\midrule
+\textbf{Total} & \textbf{13\,848.0} & \textbf{2\,850} & \textbf{10\,998.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Planned optimisation techniques per stage}
+\label{tab:optim}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm} X@{}}
+\toprule
+\textbf{Stage} & \textbf{Techniques} \\
+\midrule
+TTS first audio & Make the first chunk short (first clause or first few words) so the first audio is ready quickly; use the GPU VoiceTut configuration with streaming PCM; verify an RTF well below 1 with \code{tts_probe.py}; cache short pre-synthesised acknowledgements (e.g.\ ``one moment, please'') that can play instantly while the full answer is prepared. \\
+Speech-to-text & Use QwenCleo-ASR on the GPU; for CPU, a smaller \code{int8} Faster-Whisper model; trim leading and trailing silence; in the longer term, streaming (incremental) recognition during speech so that most of the transcript is ready at the endpoint. \\
+Agent & Use a low-latency provider and a smaller model for conversational turns; keep the system prompt short and include only the most relevant FAQ entries; limit the maximum output so answers stay short and speakable. \\
+Silence window & Tune the silence duration on real recordings (shorter windows after clearly complete sentences). \\
+Pipeline & Keep all models warm (already done at start-up); co-locate the server with the cloud providers' region when using cloud APIs; aggregate measurements over many turns (mean, median, 90th percentile) to track progress. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{TTS Benchmark}
+\label{sec:ttsbench}
+
+The script \code{scripts/tts_probe.py} benchmarks the synthesis engine in isolation. It measures time to first audio, total synthesis time, real-time factor (RTF), VRAM usage and stability over repeated runs (soak test). An optional flag also benchmarks STT.
+
+\begin{lstlisting}[language=bash,caption={Running the TTS (and STT) benchmark}]
+uv run python scripts/tts_probe.py --repeats 3 --soak 0
+uv run python scripts/tts_probe.py --repeats 3 --soak 0 --with-stt
+\end{lstlisting}
+
+The RTF is defined as
+\[
+\mathrm{RTF} = \frac{\text{synthesis time}}{\text{duration of the generated audio}},
+\]
+so a value below 1 means that audio is generated faster than it plays, which is the condition for uninterrupted streaming playback.
+
+\section{STT Accuracy Evaluation}
+
+The standard metric for transcription accuracy is the word error rate,
+\[
+\mathrm{WER} = \frac{S + D + I}{N},
+\]
+where $S$, $D$ and $I$ are the numbers of substituted, deleted and inserted words and $N$ is the number of words in the reference transcript. The current evaluation clips are synthetic Edge-TTS recordings, which are useful as smoke tests but do not reflect real Egyptian speech: they are clean, read in a standard style and lack dialectal pronunciation, background noise and spontaneous disfluencies. A meaningful WER evaluation requires genuine recordings of Egyptian speakers with reference transcripts, and, because dialectal Arabic has no fixed spelling, a text normalisation step (for example unifying letter variants of \emph{alef}, \emph{ya} and \emph{ta marbuta}) before scoring. This is listed as future work.
+%% =====================================================================
+\chapter{Deployment}
+\label{ch:deploy}
+%% =====================================================================
+
+\section{Serving with FastAPI}
+
+The application is served by Uvicorn as a FastAPI application, as required by the brief:
+
+\begin{lstlisting}[language=bash]
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+\end{lstlisting}
+
+The browser client is available at the root URL, the health check at \code{/health} and the interactive API documentation at \code{/docs}. The server runs with \textbf{one worker}, because session state is kept in process.
+
+\section{Docker Images}
+
+Two images cover the two deployment modes.
+
+\begin{table}[H]
+\centering
+\caption{Docker images}
+\label{tab:docker}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm} X X@{}}
+\toprule
+ & \textbf{Cloud image} (\code{Dockerfile}) & \textbf{GPU image} (\code{Dockerfile.gpu}) \\
+\midrule
+Purpose & Hosted deployment with cloud providers & Local inference with QwenCleo and VoiceTut \\
+STT / TTS & Cloud (e.g.\ Gemini; cloud TTS) & QwenCleo-ASR / VoiceTut-TTS on CUDA \\
+VAD & Energy-based (no PyTorch needed) & Silero (CPU PyTorch) \\
+Contents & No CUDA, no PyTorch, no model weights & CUDA runtime, Linux audio.cpp server built with CUDA, Python 3.12, CPU PyTorch \\
+Model weights & Not needed & Mounted from the host at runtime (3.83\,GB), not baked into the image \\
+Image size & Not measured (lightweight) & Multi-GB, roughly 2--4\,GB (not measured) \\
+Host needs & Docker only & NVIDIA GPU, NVIDIA Container Toolkit (Docker Desktop with WSL2 on Windows) \\
+Start command & \code{docker compose up --build} & \code{docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Cloud quick start.} Set \code{OPENROUTER_API_KEY} and \code{GEMINI_API_KEY} in \code{.env} and run \code{docker compose up --build}. This uses cloud STT/TTS and energy-based VAD, and does not need the NVIDIA Container Toolkit.
+
+\paragraph{GPU quick start.} Place both GGUF models and the reference-speaker WAV files under \code{QwenCleo/}, set \code{OPENROUTER_API_KEY} for the graph agent, and start with the GPU overlay. The health endpoint should then report \code{cuda:0} for both \code{stt.device} and \code{tts.device}. PyTorch in this image is CPU-only and used only by Silero VAD; CUDA detection and inference use the NVIDIA driver and audio.cpp directly, so \code{torch.cuda.is_available()} is expected to return \code{False}.
+
+\paragraph{Common properties.} Secrets are read from \code{.env} at runtime and never baked into an image; logs are persisted to \code{./logs} on the host; the container exposes port 8000. The development-only stub agent in \code{dev/}, local model files and native runtimes are excluded from the images.
+
+\section{Hosting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.6cm and 1cm]
+  \node[box,fill=softgray,draw=midgray,minimum width=2.5cm,minimum height=1.6cm] (browser) {\textbf{Customer}\\\textbf{browser}\\\scriptsize microphone + speaker};
+  \node[box,right=2.1cm of browser,minimum width=4.2cm,minimum height=2.6cm,yshift=0cm,fill=white] (host) {};
+  \node[font=\sffamily\scriptsize\bfseries,text=brand,anchor=north] at (host.north) {Hosting platform};
+  \node[box,minimum width=3.4cm,font=\sffamily\footnotesize] at ([yshift=-0.2cm]host.center) (cont) {Docker container\\Uvicorn + FastAPI\\\scriptsize voice agent};
+  \draw[arr,<->] (browser) -- node[lbl,above=2pt]{\scriptsize HTTPS / WSS} (host);
+  \node[ext,right=1.1cm of host,yshift=1.35cm,minimum width=3cm,font=\sffamily\footnotesize] (llm) {LLM API\\\scriptsize OpenRouter / OpenAI / Groq};
+  \node[ext,below=0.3cm of llm,minimum width=3cm,font=\sffamily\footnotesize] (sp) {Speech APIs\\\scriptsize Gemini / Azure / Edge};
+  \node[warn,below=0.3cm of sp,minimum width=3cm,font=\sffamily\footnotesize] (msg) {Gmail SMTP\\Telegram Bot API};
+  \foreach \n in {llm,sp,msg} \draw[arr] (host.east) -- (\n.west);
+\end{tikzpicture}
+\caption{Hosted deployment with cloud providers}
+\label{fig:deploy}
+\end{figure}
+
+The brief requires the application to be hosted so that it can be accessed and tested online. The cloud image is the natural choice for hosting, because it does not need a GPU: all heavy inference is delegated to cloud APIs. Browsers only grant microphone access on secure origins, so the hosted application must be served over HTTPS (and the voice WebSocket over WSS).
+
+\textbf{Hosted application:} \fillin{hosting platform and public URL}
+
+\section{Secrets Management}
+
+API keys (LLM, Gemini, Azure), the Gmail application password and the Telegram bot token are provided as environment variables through \code{.env} on the server, or through the hosting platform's secret settings. \code{.env} is listed in \code{.gitignore}; only \code{.env.example}, without real values, is committed.
+
+%% =====================================================================
+\chapter{Challenges and Solutions}
+\label{ch:challenges}
+%% =====================================================================
+
+This chapter describes the main problems the team met during the project and how each was addressed.
+
+\section{Meeting the Latency Target}
+
+\textbf{Challenge.} The brief makes latency the highest priority, but a voice agent chains three heavy models, and every stage before the first audio adds to the waiting time. The measured turn in Chapter~\ref{ch:results} shows a perceived latency of 13.85\,s.
+
+\textbf{Approach.} The system was designed for streaming from the start (incremental agent output, speakable chunks, streaming PCM) and all stages were instrumented, so the bottlenecks could be identified precisely. The measurements show that TTS first audio and STT dominate, and Chapter~\ref{ch:results} sets out a stage budget and the optimisations planned to reach the target.
+
+\section{Cloud Quotas and Rate Limits}
+
+\textbf{Challenge.} The free tier of the Gemini API returned \code{RESOURCE_EXHAUSTED} errors (\nolinkurl{generate_content_free_tier_requests}) during development, which stopped transcription completely.
+
+\textbf{Solution.} Because STT sits behind a shared interface, local alternatives were added: Faster-Whisper on CPU and QwenCleo-ASR on GPU. Switching provider is a single configuration change.
+
+\section{Blocking Inference in an Asynchronous Server}
+
+\textbf{Challenge.} Model inference is blocking and CPU/GPU-heavy, while FastAPI runs on an asynchronous event loop. Running inference directly on the loop would freeze every session. Moreover, an asynchronous timeout does not stop a running CPU thread, which led to ``worker is still busy'' errors after Faster-Whisper timeouts.
+
+\textbf{Solution.} Inference runs in single-worker executors, and the local GGUF models run in separate native processes. The busy flag is deliberately not cleared while inference is running, which prevents two inferences from running at once on the same model; the behaviour is documented so that operators understand the error.
+
+\section{Native Runtime Integration}
+
+\textbf{Challenge.} audio.cpp is a native runtime. The downloaded release archives are Windows CUDA 12.4 binaries that need their CUDA runtime DLLs beside the executable, while Docker images run Linux.
+
+\textbf{Solution.} For local Windows development the runtime and CUDA DLLs are placed under \code{QwenCleo/runtime/}; for Docker, the GPU image builds a Linux audio.cpp server with CUDA. Each model runs in its own server process with its own port (18761 for STT, 18762 for TTS), managed by the application life cycle.
+
+\section{Limited GPU Memory}
+
+\textbf{Challenge.} The development GPU, an RTX 4060, has 8\,GB of VRAM, and both local models (3.83\,GB combined) must be resident at the same time to avoid loading delays.
+
+\textbf{Solution.} Q8\_0 quantised GGUF models keep the combined size well below 8\,GB; both are loaded once at start-up. PyTorch is used only on CPU (for Silero VAD) so it does not consume VRAM.
+
+\section{Egyptian Dialect and Evaluation Data}
+
+\textbf{Challenge.} Egyptian Arabic pronunciation, vocabulary and code-switching (Section~\ref{sec:linguistic}) reduce recognition accuracy, and no labelled set of real Egyptian customer recordings was available to measure it.
+
+\textbf{Solution.} An Arabic fine-tuned ASR model was selected for local transcription, and synthetic clips were generated for smoke testing. A real-speech WER evaluation is planned as future work.
+
+\section{Safe Actions under Interruption}
+
+\textbf{Challenge.} Barge-in, which makes the conversation natural, creates a subtle safety problem: a customer might interrupt the read-back of an email and then say ``yes'' without having heard the whole content.
+
+\textbf{Solution.} Playback completion is tracked, confirmations are bound to action IDs and validated by the backend, and an atomic claim prevents double execution. Dedicated tests cover these scenarios.
+
+\section{Smooth Audio Playback}
+
+\textbf{Challenge.} Audio could sound choppy when chunks arrived slower than real time, or when chunk boundaries fell in the middle of phrases.
+
+\textbf{Solution.} The chunker splits text at natural boundaries, audio chunks are explicitly framed by start and end events, and the client queues chunks for gapless playback. TTS speed (RTF) is monitored with the benchmark script.
+
+\section{Parallel Development in a Small Team}
+
+\textbf{Challenge.} With two members working on tightly coupled parts (agent and speech pipeline), changes on one side could easily break the other.
+
+\textbf{Solution.} Shared contracts were defined first, each member worked on feature branches, a stub agent allowed the pipeline to be tested independently, and both members tested every module with pytest before merging.
+
+%% =====================================================================
+\chapter{Requirements Compliance}
+\label{ch:compliance}
+%% =====================================================================
+
+Table~\ref{tab:compliance} maps each requirement of the Cellula Technologies brief to its implementation in the project.
+
+\begin{longtable}{@{}p{3.6cm} p{8.6cm} p{2.2cm}@{}}
+\caption{Compliance with the project brief}\label{tab:compliance}\\
+\toprule
+\textbf{Requirement} & \textbf{How it is addressed} & \textbf{Status} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Requirement} & \textbf{How it is addressed} & \textbf{Status} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Real-time interaction, $<$\,3\,s latency (highest priority) & Streaming pipeline, warm models, per-stage instrumentation; latency measured and reported (Chapter~\ref{ch:results}). Measured turn: 13.85\,s perceived. Budget and optimisation plan defined. & \pending \\
+Measure and report latency & JSONL latency logs per turn; analysis in Chapter~\ref{ch:results}. & \met \\
+Understand Arabic requests (Egyptian and MSA) & Arabic fine-tuned ASR (QwenCleo), multilingual alternatives; prompts for both registers (Chapters~\ref{ch:speech},~\ref{ch:agent}). & \met \\
+Answer FAQs accurately & Arabic JSON knowledge base with validation, injected into the agent context. & \met \\
+Identify problems, suggest solutions & LangGraph routing between answer, clarification, action and escalation. & \met \\
+Multi-turn context and follow-ups & Per-session conversation state loaded at every turn. & \met \\
+Polite, professional responses & Customer service persona and rules in the prompts. & \met \\
+Escalation to a human & Telegram notification to the server-configured support chat. & \met \\
+Send emails & Gmail/SMTP tool with read-back and confirmation. & \met \\
+Send Telegram messages & Telegram Bot API tool. & \met \\
+Safeguards against unintended messages & Backend-enforced confirmation, action IDs, complete read-back, single claim, dry-run mode, audit logs (Chapter~\ref{ch:safety}). & \met \\
+Male and female voices & Selectable voices; VoiceTut speakers Mohammed and Yasmin (configurable). & \met \\
+Deployment with FastAPI & FastAPI backend with WebSocket and HTTP endpoints. & \met \\
+Hosted online & Cloud Docker image suitable for hosting; URL: \fillin{URL}. & \fillin{status} \\
+Docker & Cloud and GPU images with Compose files. & \met \\
+GitHub repository & \url{https://github.com/Helmy-434/Egyptian-Voice-Agent}, with detailed README (setup, configuration, API, troubleshooting). & \met \\
+Detailed LaTeX report & This document. & \met \\
+Demonstration video (2--7 min) & \fillin{video link}. & \fillin{status} \\
+Team participation & Contributions of both members documented in Table~\ref{tab:contrib}. & \met \\
+\end{longtable}
+
+\section{Deliverables}
+
+\begin{table}[H]
+\centering
+\caption{Project deliverables}
+\label{tab:deliverables}
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Deliverable} & \textbf{Location} \\
+\midrule
+GitHub repository & \url{https://github.com/Helmy-434/Egyptian-Voice-Agent} \\
+Hosted application & \fillin{public URL} \\
+Demonstration video & \fillin{video link} \\
+LaTeX report & This document \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% =====================================================================
+\chapter{Conclusion and Future Work}
+\label{ch:conclusion}
+%% =====================================================================
+
+\section{Conclusion}
+
+This project delivered a complete, real-time Arabic voice agent for customer service. Customers can speak naturally in Egyptian Arabic or MSA, interrupt the agent at any time, and hear answers in a male or female voice. A LangGraph agent keeps the conversation context, answers from an Arabic FAQ knowledge base, asks for clarification, and escalates to human support through Telegram. Customer-facing emails are protected by a confirmation protocol enforced in the backend, which addresses the brief's requirement for safeguards against unintended messages and remains correct under barge-in.
+
+The modular architecture proved its value during development: when a cloud quota ran out, a local STT engine replaced it through configuration alone, and the same code base runs with local GPU models or entirely with cloud providers. The application is containerised in two Docker images, covered by a hermetic test suite, and instrumented to measure the latency of every turn.
+
+The measured latency of 13.85\,s does not yet meet the 3-second target. Because every stage is instrumented, the causes are clear, with TTS first audio and STT accounting for 87\% of the delay, and a concrete budget and optimisation plan have been defined. Reaching the target is the first priority for the next iteration.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item Perceived latency is above the 3-second target in the measured configuration.
+  \item Transcription accuracy has not been measured on real Egyptian speech; current clips are synthetic.
+  \item Session state is in process, which limits the server to a single worker and loses conversations on restart.
+  \item The knowledge base is a small curated JSON file without semantic search.
+  \item A timed-out local CPU inference keeps the worker busy until it finishes.
+\end{itemize}
+
+\section{Future Work}
+
+\begin{enumerate}
+  \item \textbf{Reach the latency target} through the optimisations of Table~\ref{tab:optim}, and report aggregate statistics (mean, median, 90th percentile) over many turns and configurations.
+  \item \textbf{Streaming speech recognition}, so that transcription progresses while the customer is still speaking.
+  \item \textbf{Real-speech evaluation}: collect Egyptian Arabic recordings with reference transcripts and measure WER with Arabic text normalisation.
+  \item \textbf{Persistent and shared session storage} (for example Redis or a database) to enable multiple workers and conversation history across restarts.
+  \item \textbf{Richer knowledge retrieval} with embeddings and a vector store as the knowledge base grows.
+  \item \textbf{Better playback synchronisation} and more comprehensive playback acknowledgement tests.
+  \item \textbf{Monitoring dashboards} for latency and error rates in production.
+  \item \textbf{More dialects} beyond Egyptian Arabic, and telephony integration.
+\end{enumerate}
+%% =====================================================================
+%%  Bibliography
+%% =====================================================================
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{References}
+\markboth{References}{}
+
+\bibitem{qwencleo} M. Aly, \emph{QwenCleo-ASR-GGUF}, Hugging Face model repository. \url{https://huggingface.co/mohammedaly22/QwenCleo-ASR-GGUF}
+
+\bibitem{audiocpp} \emph{audio.cpp}, release v0.9.6, GitHub. \url{https://github.com/0xShug0/audio.cpp}
+
+\bibitem{whisper} A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey and I. Sutskever, ``Robust Speech Recognition via Large-Scale Weak Supervision,'' arXiv:2212.04356, 2022.
+
+\bibitem{fasterwhisper} SYSTRAN, \emph{Faster-Whisper}, GitHub. \url{https://github.com/SYSTRAN/faster-whisper}
+
+\bibitem{silero} Silero Team, \emph{Silero VAD: pre-trained enterprise-grade Voice Activity Detector}, GitHub. \url{https://github.com/snakers4/silero-vad}
+
+\bibitem{gemini} Google, \emph{Gemini API documentation}. \url{https://ai.google.dev/gemini-api/docs}
+
+\bibitem{azure} Microsoft, \emph{Azure AI Speech documentation}. \url{https://learn.microsoft.com/azure/ai-services/speech-service/}
+
+\bibitem{edgetts} \emph{edge-tts}, GitHub. \url{https://github.com/rany2/edge-tts}
+
+\bibitem{langgraph} LangChain, \emph{LangGraph documentation}. \url{https://docs.langchain.com/oss/python/langgraph/overview}
+
+\bibitem{fastapi} S. Ram\'irez, \emph{FastAPI documentation}. \url{https://fastapi.tiangolo.com/}
+
+\bibitem{pydantic} Pydantic, \emph{Pydantic documentation}. \url{https://docs.pydantic.dev/}
+
+\bibitem{pytorch} PyTorch, \emph{PyTorch: Get Started}. \url{https://pytorch.org/get-started/locally/}
+
+\bibitem{telegram} Telegram, \emph{Telegram Bot API}. \url{https://core.telegram.org/bots/api}
+
+\bibitem{pytest} pytest, \emph{pytest documentation}. \url{https://docs.pytest.org/}
+
+\bibitem{uv} Astral, \emph{uv documentation}. \url{https://docs.astral.sh/uv/}
+
+\bibitem{docker} Docker, \emph{Docker documentation}. \url{https://docs.docker.com/}
+\end{thebibliography}
+
+%% =====================================================================
+%%  Appendices
+%% =====================================================================
+\appendix
+
+\chapter{Installation and Running}
+\label{app:install}
+
+\section{Requirements}
+
+\begin{itemize}
+  \item Python 3.11 (or a compatible version supported by the dependencies), \code{uv} or pip.
+  \item An API key for the selected providers (Gemini, OpenAI, OpenRouter or Groq).
+  \item A modern browser with microphone access.
+  \item \textbf{Local GPU mode:} NVIDIA GPU, compatible drivers and CUDA runtime, a compatible PyTorch build, the GGUF models and matching audio.cpp binaries.
+  \item \textbf{CPU mode:} Faster-Whisper and sufficient memory for the chosen model size.
+\end{itemize}
+
+\section{Setup}
+
+\begin{lstlisting}[language=bash,caption={Clone, install and configure}]
+git clone https://github.com/Helmy-434/Egyptian-Voice-Agent.git
+cd Egyptian-Voice-Agent
+
+# with uv
+uv sync                                  # or: uv pip install -r requirements.txt
+
+# or with pip
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# optional: local GPU inference (install a matching PyTorch build first)
+pip install -r requirements-gpu.txt
+
+# configuration
+cp .env.example .env                     # then edit keys and providers
+\end{lstlisting}
+
+\section{Running}
+
+\begin{lstlisting}[language=bash,caption={Start the server and check it}]
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# Voice client:  http://localhost:8000/
+# Health:        http://localhost:8000/health
+# API docs:      http://localhost:8000/docs
+\end{lstlisting}
+
+\chapter{Environment Variables}
+\label{app:env}
+
+The exact fields and defaults are defined in \code{app/configs.py} and \code{.env.example}.
+
+\begin{longtable}{@{}p{6.2cm} p{8.2cm}@{}}
+\caption{Main configuration variables}\label{tab:envall}\\
+\toprule
+\textbf{Variable} & \textbf{Purpose} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Purpose} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{2}{@{}l}{\textit{Agent}} \\
+\code{AGENT_BACKEND} & Agent implementation \\
+\code{LLM_PROVIDER}, \code{LLM_MODEL} & Provider (OpenRouter, OpenAI, Groq) and model \\
+\code{LLM_BASE_URL} & Optional custom endpoint \\
+\code{LLM_MAX_OUTPUT_TOKENS}, \code{LLM_TIMEOUT_SEC} & Output limit and timeout \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Speech-to-text}} \\
+\code{STT_PROVIDER}, \code{STT_CLOUD_PROVIDER} & Local or cloud STT selection \\
+\code{GEMINI_API_KEY}, \code{GEMINI_STT_MODEL} & Gemini credential and model \\
+\code{STT_TIMEOUT_SEC}, \code{STT_CLOUD_TIMEOUT_SEC} & Local and cloud timeouts \\
+\code{FASTER_WHISPER_MODEL} & Model size, e.g.\ \code{base} \\
+\code{FASTER_WHISPER_DEVICE} & \code{cpu} or \code{cuda} \\
+\code{FASTER_WHISPER_COMPUTE_TYPE} & Precision, e.g.\ \code{int8} \\
+\code{FASTER_WHISPER_CPU_THREADS}, \code{FASTER_WHISPER_TIMEOUT_SEC} & Threads and timeout \\
+\code{QWENCLEO_MODEL_PATH}, \code{QWENCLEO_SERVER_PATH} & GGUF model and audio.cpp executable \\
+\code{QWENCLEO_SERVER_PORT} & Local STT server port (default 18761) \\
+\code{QWENCLEO_ALLOW_CPU} & Enable the CPU backend \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Text-to-speech}} \\
+\code{TTS_PROVIDER}, \code{TTS_CLOUD_PROVIDER} & Local or cloud TTS selection \\
+\code{DEFAULT_VOICE} & Default male or female voice \\
+\code{VOICETUT_MODEL_PATH}, \code{VOICETUT_SERVER_PATH} & GGUF model and audio.cpp executable \\
+\code{VOICETUT_SERVER_PORT} & Local TTS server port (default 18762) \\
+\code{VOICETUT_MALE_VOICE}, \code{VOICETUT_FEMALE_VOICE} & Speaker IDs (Mohammed, Yasmin) \\
+\code{VOICETUT_ALLOW_CPU} & Enable CPU inference \\
+\addlinespace
+\multicolumn{2}{@{}l}{\textit{Actions and deployment}} \\
+\code{DRY_RUN} & Run external actions without real side effects \\
+Gmail sender and app password & SMTP credentials for the email tool \\
+Telegram bot token and support chat ID & Escalation destination (server-controlled) \\
+\code{OPENROUTER_API_KEY} & LLM key used by the Docker quick starts \\
+\end{longtable}
+
+VAD and audio settings (sample rate, frame duration, speech threshold, hysteresis, minimum speech, silence duration, pre-roll, maximum utterance and barge-in minimum speech) are described in Table~\ref{tab:vad}.
+
+\chapter{Local Model Setup}
+\label{app:models}
+
+\section{QwenCleo-ASR}
+
+\begin{enumerate}
+  \item Download the model from \url{https://huggingface.co/mohammedaly22/QwenCleo-ASR-GGUF} and place it at \code{QwenCleo/models/qwencleo-asr-q8_0.gguf}.
+  \item Download audio.cpp v0.9.6. For Windows GPU: \nolinkurl{audio-v0.9.6-bin-windows-x64-cuda12.4.zip} and \nolinkurl{audio-v0.9.6-cudart-windows-x64-cuda12.4.zip}. Extract both into \code{QwenCleo/runtime/} so the CUDA DLLs sit beside \code{audiocpp_server.exe}. (These are Windows binaries; the GPU Docker image builds a Linux server.)
+  \item Configure:
+\end{enumerate}
+
+\begin{lstlisting}[language=envfile]
+STT_PROVIDER=qwencleo
+QWENCLEO_MODEL_PATH=QwenCleo/models/qwencleo-asr-q8_0.gguf
+QWENCLEO_SERVER_PATH=QwenCleo/runtime/audiocpp_server.exe
+QWENCLEO_SERVER_PORT=18761
+# QWENCLEO_ALLOW_CPU=true   # optional CPU backend
+\end{lstlisting}
+
+\section{Faster-Whisper}
+
+\begin{lstlisting}[language=envfile]
+# pip install faster-whisper
+STT_PROVIDER=faster_whisper
+FASTER_WHISPER_MODEL=base
+FASTER_WHISPER_DEVICE=cpu
+FASTER_WHISPER_COMPUTE_TYPE=int8
+FASTER_WHISPER_CPU_THREADS=4
+FASTER_WHISPER_TIMEOUT_SEC=30
+\end{lstlisting}
+
+\section{VoiceTut-TTS}
+
+\begin{lstlisting}[language=envfile]
+VOICETUT_MODEL_PATH=QwenCleo/models/voicetut-tts-q8_0.gguf
+VOICETUT_SERVER_PATH=QwenCleo/runtime/audiocpp_server.exe
+VOICETUT_SERVER_PORT=18762
+VOICETUT_MALE_VOICE=Mohammed
+VOICETUT_FEMALE_VOICE=Yasmin
+# VOICETUT_ALLOW_CPU=true   # only with a compatible CPU runtime
+\end{lstlisting}
+
+\chapter{Troubleshooting}
+\label{app:trouble}
+
+\begin{longtable}{@{}p{3.8cm} p{4.6cm} p{6cm}@{}}
+\caption{Common problems and solutions}\label{tab:trouble}\\
+\toprule
+\textbf{Symptom} & \textbf{Likely cause} & \textbf{What to do} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Symptom} & \textbf{Likely cause} & \textbf{What to do} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\code{stt_failed: Faster-Whisper worker is still busy} & An earlier inference is still running after a timeout. & Check logs for an earlier timeout and wait for it to finish; restart only if genuinely stuck. Never clear the busy flag manually. \\
+\code{RESOURCE_EXHAUSTED} (Gemini) & Free-tier quota exceeded. & Wait for reset, check billing, or switch to Faster-Whisper or QwenCleo. \\
+STT timeout & Slow CPU, long audio, network or quota issues, wrong timeout. & Find the stage in the logs; adjust timeouts or provider. \\
+Choppy audio & Slow synthesis, network delay, sample-rate mismatch, retries. & Check TTS first-audio time and RTF with \code{tts_probe.py}. \\
+QwenCleo/VoiceTut server does not start & Wrong model or executable path, missing libraries, CUDA mismatch, port in use. & Verify paths, runtime DLLs, driver version and ports 18761/18762. \\
+Missing credentials & Keys absent for the selected provider. & Check \code{.env} against \code{app/configs.py}. \\
+WebSocket disconnects & Wrong URL, audio format, permissions, clean-up errors. & Check backend logs and browser console. \\
+Speech not detected & VAD threshold, durations, sample rate or frame size. & Tune the VAD settings (Table~\ref{tab:vad}). \\
+\end{longtable}
+
+\end{document}
