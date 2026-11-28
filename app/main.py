@@ -65,51 +65,51 @@ def create_app(
             )
 
         owned_stt = None
-        if stt is None:
-            owned_stt = create_stt_engine(cfg)
-            t0 = time.perf_counter()
-            await owned_stt.warmup()
-            logger.info("STT warmup completed in %.2fs", time.perf_counter() - t0)
-            app.state.stt = owned_stt
-        else:
-            app.state.stt = stt
-
         owned_tts = None
-        if tts is None:
-            owned_tts = create_tts_engine(cfg)
-            t0 = time.perf_counter()
-            await owned_tts.warmup()
-            logger.info("TTS warmup completed in %.2fs", time.perf_counter() - t0)
-            app.state.tts = owned_tts
-        else:
-            app.state.tts = tts
-
         owned_vad = None
-        if vad is None:
-            if cfg.vad_provider == "energy":
-                owned_vad = EnergyVAD(cfg.audio_sample_rate)
-                logger.info("Using lightweight energy-based VAD (no GPU required).")
-            else:
-                from app.pipeline.vad import SileroVAD
-                owned_vad = SileroVAD(cfg.audio_sample_rate)
-                logger.info("Using Silero VAD (GPU/CPU with torch).")
-            app.state.vad = owned_vad
-        else:
-            app.state.vad = vad
-
-        if stream_turn is None or close_session_fn is None:
-            loaded_stream, loaded_close = load_agent_backend(cfg.agent_backend)
-            app.state.stream_turn = stream_turn or loaded_stream
-            app.state.close_session_fn = close_session_fn or loaded_close
-        else:
-            app.state.stream_turn = stream_turn
-            app.state.close_session_fn = close_session_fn
-
-        app.state.settings = cfg
-        app.state.latency = latency or LatencyTracker(cfg.latency_log_path)
-        app.state.session_lock = asyncio.Lock()
-
         try:
+            if stt is None:
+                owned_stt = create_stt_engine(cfg)
+                t0 = time.perf_counter()
+                await owned_stt.warmup()
+                logger.info("STT warmup completed in %.2fs", time.perf_counter() - t0)
+                app.state.stt = owned_stt
+            else:
+                app.state.stt = stt
+
+            if tts is None:
+                owned_tts = create_tts_engine(cfg)
+                t0 = time.perf_counter()
+                await owned_tts.warmup()
+                logger.info("TTS warmup completed in %.2fs", time.perf_counter() - t0)
+                app.state.tts = owned_tts
+            else:
+                app.state.tts = tts
+
+            if vad is None:
+                if cfg.vad_provider == "energy":
+                    owned_vad = EnergyVAD(cfg.audio_sample_rate)
+                    logger.info("Using lightweight energy-based VAD (no GPU required).")
+                else:
+                    from app.pipeline.vad import SileroVAD
+                    owned_vad = SileroVAD(cfg.audio_sample_rate)
+                    logger.info("Using Silero VAD (GPU/CPU with torch).")
+                app.state.vad = owned_vad
+            else:
+                app.state.vad = vad
+
+            if stream_turn is None or close_session_fn is None:
+                loaded_stream, loaded_close = load_agent_backend(cfg.agent_backend)
+                app.state.stream_turn = stream_turn or loaded_stream
+                app.state.close_session_fn = close_session_fn or loaded_close
+            else:
+                app.state.stream_turn = stream_turn
+                app.state.close_session_fn = close_session_fn
+
+            app.state.settings = cfg
+            app.state.latency = latency or LatencyTracker(cfg.latency_log_path)
+            app.state.session_lock = asyncio.Lock()
+
             yield
         finally:
             if owned_stt is not None:
