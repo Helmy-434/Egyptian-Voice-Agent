@@ -98,6 +98,14 @@ def test_overlong_text_and_unknown_voice_raise() -> None:
     engine = _ready_engine()
 
     async def verify() -> None:
+        for voice, speaker in (
+            ("ahmed", "ahmed"),
+            ("ali", "ali"),
+            ("hadeer", "hadeer"),
+            ("rana", "rana"),
+        ):
+            assert engine._speaker_for_voice(voice) == speaker
+
         with pytest.raises(TTSError, match="MAX_SPEAKABLE_CHARS"):
             async for _ in engine.synthesize_stream(
                 "أ" * (MAX_SPEAKABLE_CHARS + 1),

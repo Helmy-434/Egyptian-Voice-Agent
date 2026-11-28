@@ -1,7 +1,7 @@
 import asyncio
 import contextlib
 import logging
-from typing import AsyncGenerator, Callable, Literal, Protocol
+from typing import AsyncGenerator, Callable, Protocol
 from app.agent.chunker import chunk_text, SENTENCE_BOUNDARY
 from app.agent.state import (
     set_confirmation_playback,
@@ -11,8 +11,12 @@ from app.configs import Settings
 from app.contracts import AgentChunk, AgentRequest, SessionContext
 from app.pipeline.latency import LatencyTracker, TurnTimer
 from app.pipeline.stt.base import STTEngine, STTError
-from app.pipeline.tts.base import TTSEngine, TTSError
+from app.pipeline.tts.base import TTSEngine, TTSError, Voice, is_supported_voice
 from app.pipeline.vad import VADModel, VADStateMachine
+
+import os
+import wave
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +38,7 @@ class VoiceSession:
         vad: VADModel,
         sink: ClientSink,
         latency: LatencyTracker,
-        voice: Literal["male", "female"],
+        voice: Voice,
         email: str | None = None,
     ) -> None:
 
@@ -48,7 +52,7 @@ class VoiceSession:
         self._vad = vad
         self._sink = sink
         self._latency = latency
-        self._voice: Literal["male", "female"] = voice
+        self._voice: Voice = voice
         self._email = email
 
         self._sm = VADStateMachine(
@@ -74,6 +78,9 @@ class VoiceSession:
         self._turn_task: asyncio.Task[None] | None = None
         self._first_turn: bool = True
         self._pending_truncated: str | None = None
+        self._chunk_text: dict[int, str] = {}
+        self._played_chunk_ids: set[int] = set()
+        self._played_text: list[str] = []
 
         self._next_chunk_id: int = 0
 
@@ -91,6 +98,9 @@ class VoiceSession:
 
     def _reset_turn_playback_state(self) -> None:
         self._confirmation_action_id = None
+        self._chunk_text = {}
+        self._played_chunk_ids = set()
+        self._played_text = []
 
     async def feed_audio(self, data: bytes) -> None:
         self._rx_buf.extend(data)
@@ -140,8 +150,15 @@ class VoiceSession:
         if msg.get("type") == "voice":
             voice = msg.get("voice")
 
-            if voice in ("male", "female"):
+            if is_supported_voice(self._settings, voice):
                 self._voice = voice
+        elif msg.get("type") == "played":
+            chunk_id = msg.get("chunk_id")
+            if isinstance(chunk_id, int) and chunk_id not in self._played_chunk_ids:
+                text = self._chunk_text.get(chunk_id)
+                if text is not None:
+                    self._played_chunk_ids.add(chunk_id)
+                    self._played_text.append(text)
 
     async def _barge_in(self) -> None:
         action_id = self._confirmation_action_id
@@ -153,15 +170,15 @@ class VoiceSession:
             )
 
         task = self._turn_task
+        played_text = "".join(self._played_text)
+        self._pending_truncated = played_text if played_text else ""
+        await self._sink.send_json({"type": "barge_in"})
 
         if task is not None and not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
-            await self._sink.send_json({"type": "barge_in"})
-
-            self._pending_truncated = None
-            self._reset_turn_playback_state()
+        self._reset_turn_playback_state()
 
     async def _run_turn(
         self,
@@ -199,6 +216,8 @@ class VoiceSession:
             action_id: str | None,
         ) -> None:
             nonlocal text_buffer, buffer_action_id
+
+            timer.mark("agent_first_chunk")
 
             # Never combine normal speech with confirmation speech.
             if text_buffer and action_id != buffer_action_id:
@@ -266,11 +285,20 @@ class VoiceSession:
             async for chunk in agen:
 
                 if chunk.type == "text_delta":
-                    action_id = chunk.confirmation_action_id
+                    action_id = (chunk.metadata or {}).get(
+                        "confirmation_action_id"
+                    )
 
                     if action_id:
                         confirmation_action_id = action_id
                         confirmation_text += chunk.content
+
+                    await self._sink.send_json(
+                        {
+                            "type": "agent_text",
+                            "text": chunk.content,
+                        }
+                    )
 
                     await add_text_delta(
                         chunk.content,
@@ -394,12 +422,18 @@ class VoiceSession:
                 await self._set_state("listening")
 
     async def _tts_worker(
-        self,
-        text_q: asyncio.Queue[tuple[str, str | None] | None],
-        timer: TurnTimer,
-    ) -> None:
+    self,
+    text_q: asyncio.Queue[tuple[str, str | None] | None],
+    timer: TurnTimer,
+) -> None:
         first_chunk_of_turn = True
         first_audio_of_turn = True
+
+        dump_dir_raw = self._settings.tts_dump_dir.strip()
+        dump_dir = Path(dump_dir_raw) if dump_dir_raw else None
+        if dump_dir is not None:
+            dump_dir.mkdir(parents=True, exist_ok=True)
+            logger.info("TTS dump enabled: %s", dump_dir.resolve())
 
         while True:
             item = await text_q.get()
@@ -411,6 +445,13 @@ class VoiceSession:
 
             chunk_id = self._next_chunk_id
             self._next_chunk_id += 1
+
+            if dump_dir is not None:
+                try:
+                    text_path = dump_dir / f"{self.session_id}_{chunk_id:04d}.txt"
+                    text_path.write_text(text, encoding="utf-8")
+                except OSError as exc:
+                    logger.warning("Failed to write TTS text dump: %s", exc)
 
             voice = self._voice
             announced_rate = self._tts.sample_rate
@@ -430,6 +471,8 @@ class VoiceSession:
                 await self._set_state("speaking")
 
             synthesis_succeeded = False
+            sent_any = False
+            dump = bytearray()
 
             for attempt in range(2):
                 try:
@@ -449,16 +492,37 @@ class VoiceSession:
                             timer.mark("tts_first_audio")
 
                         await self._sink.send_bytes(audio.pcm)
+                        sent_any = True
+
+                        if dump_dir is not None:
+                            dump.extend(audio.pcm)
 
                     synthesis_succeeded = True
                     break
 
-                except TTSError:
-                    if attempt == 0:
+                except TTSError as exc:
+                    # Retry only if nothing reached the client yet.
+                    # Retrying after partial audio would replay the start
+                    # of the sentence and sound like a stutter.
+                    if attempt == 0 and not sent_any:
+                        logger.warning(
+                            "TTS attempt failed before any audio "
+                            "(session=%s, chunk=%s): %s. Retrying.",
+                            self.session_id,
+                            chunk_id,
+                            exc,
+                        )
                         await asyncio.sleep(0.3)
                         continue
 
-                    logger.exception("TTS synthesis failed")
+                    logger.error(
+                        "TTS synthesis failed (session=%s, chunk=%s, "
+                        "partial_audio=%s): %s",
+                        self.session_id,
+                        chunk_id,
+                        sent_any,
+                        exc,
+                    )
 
                     await self._sink.send_json(
                         {
@@ -467,6 +531,18 @@ class VoiceSession:
                             "message": "TTS synthesis failed",
                         }
                     )
+                    break
+
+            if dump_dir is not None and dump:
+                try:
+                    wav_path = dump_dir / f"{self.session_id}_{chunk_id:04d}.wav"
+                    with wave.open(str(wav_path), "wb") as wf:
+                        wf.setnchannels(1)
+                        wf.setsampwidth(2)
+                        wf.setframerate(announced_rate)
+                        wf.writeframes(bytes(dump))
+                except Exception as exc:
+                    logger.warning("Failed to write TTS dump: %s", exc)
 
             await self._sink.send_json(
                 {

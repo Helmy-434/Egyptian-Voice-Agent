@@ -10,13 +10,20 @@ import pytest
 
 from app.configs import Settings
 from app.contracts import MAX_SPEAKABLE_CHARS
-from app.pipeline.tts.base import AudioChunk, TTSError, Voice, create_tts_engine
+from app.pipeline.tts.base import (
+    AudioChunk,
+    TTSError,
+    Voice,
+    create_tts_engine,
+    get_voice_options,
+)
 from app.pipeline.tts.cloud import CloudTTS, _AzureTTSDriver, _EdgeTTSDriver
 
 
 def _make_settings(**overrides: object) -> Settings:
     defaults: dict[str, object] = {
         "_env_file": None,
+        "agent_backend": "stub",
         "tts_provider": "cloud",
         "tts_cloud_provider": "edge",
         "edge_male_voice": "ar-EG-ShakirNeural",
@@ -46,6 +53,14 @@ def test_factory_routes_voicetut_not_cloud() -> None:
     s = _make_settings(tts_provider="voicetut")
     engine = create_tts_engine(s)
     assert isinstance(engine, VoiceTutTTS)
+
+
+def test_cloud_voice_options_remain_male_and_female() -> None:
+    options = get_voice_options(_make_settings())
+    assert [(option.value, option.gender) for option in options] == [
+        ("male", "male"),
+        ("female", "female"),
+    ]
 
 
 # ---------------------------------------------------------------------------

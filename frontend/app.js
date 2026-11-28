@@ -15,10 +15,31 @@
   let muteNode = null;
   let running = false;
 
+  const VOICE_PREFERENCE_KEY = "egyptian-voice-agent.voice";
+
+  function getSavedVoice() {
+    try {
+      return localStorage.getItem(VOICE_PREFERENCE_KEY);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveVoice(value) {
+    try {
+      localStorage.setItem(VOICE_PREFERENCE_KEY, value);
+    } catch (_) {
+      // The selector still works when browser storage is unavailable.
+    }
+  }
+
   let nextTime = 0;
   let activeSources = [];
   let currentChunk = null;
   let flushedGeneration = 0;
+  // Keep a small playback cushion so network / TTS packet jitter does not
+  // create gaps between PCM buffers (which sound like clipped syllables).
+  const PLAYBACK_BUFFER_SEC = 0.2;
 
   function showError(msg) {
     errorBanner.textContent = msg;
@@ -34,6 +55,59 @@
     statusPill.textContent = state;
     statusPill.className = "pill " + state;
   }
+
+  async function loadVoiceOptions() {
+    const response = await fetch("/api/voices");
+    if (!response.ok) {
+      throw new Error(`Could not load voice choices (${response.status}).`);
+    }
+
+    const data = await response.json();
+    if (!data || !Array.isArray(data.voices) || typeof data.default_voice !== "string") {
+      throw new Error("The server returned invalid voice choices.");
+    }
+
+    const selected = getSavedVoice() || voiceSelect.value;
+    const voices = data.voices.filter((voice) =>
+      voice &&
+      typeof voice.value === "string" &&
+      typeof voice.label === "string" &&
+      (voice.gender === "male" || voice.gender === "female")
+    );
+    if (voices.length === 0) {
+      throw new Error("The server did not provide any voice choices.");
+    }
+
+    voiceSelect.replaceChildren();
+    for (const gender of ["male", "female"]) {
+      const group = document.createElement("optgroup");
+      group.label = gender === "male" ? "Male voices" : "Female voices";
+
+      for (const voice of voices.filter((item) => item.gender === gender)) {
+        const option = document.createElement("option");
+        option.value = voice.value;
+        option.textContent = voice.label;
+        group.appendChild(option);
+      }
+
+      if (group.children.length > 0) {
+        voiceSelect.appendChild(group);
+      }
+    }
+
+    const availableValues = voices.map((voice) => voice.value);
+    voiceSelect.value = availableValues.includes(selected)
+      ? selected
+      : data.default_voice;
+    if (!availableValues.includes(voiceSelect.value)) {
+      voiceSelect.value = voices[0].value;
+    }
+  }
+
+  const voiceOptionsReady = loadVoiceOptions();
+  voiceOptionsReady.catch((error) => {
+    showError(`Could not load voice choices: ${error.message || String(error)}`);
+  });
 
   function appendChat(role, text) {
     const div = document.createElement("div");
@@ -112,10 +186,10 @@
     src.buffer = buf;
     src.connect(audioCtx.destination);
 
-    const startAt = Math.max(
-      audioCtx.currentTime + 0.02,
-      nextTime
-    );
+    const now = audioCtx.currentTime;
+    const startAt = nextTime > now
+      ? nextTime
+      : now + PLAYBACK_BUFFER_SEC;
 
     nextTime = startAt + buf.duration;
 
@@ -138,6 +212,8 @@
     clearError();
 
     try {
+      await voiceOptionsReady;
+
       mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -380,6 +456,7 @@
   });
 
   voiceSelect.addEventListener("change", () => {
+    saveVoice(voiceSelect.value);
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(
         JSON.stringify({

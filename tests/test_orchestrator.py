@@ -309,11 +309,11 @@ def test_voice_change_and_unknown_ack_ignored():
         session._playback_ack_timeout_pad = 0.05
         await session.start()
         await session.handle_message({"type": "played", "chunk_id": 9999})
-        await session.handle_message({"type": "voice", "voice": "male"})
+        await session.handle_message({"type": "voice", "voice": "ahmed"})
 
         t = lat.new_turn("s1", 1, 96)
         t.mark("speech_end")
         await session._run_turn(b"\x01\x00" * 512, t)
-        assert tts.voices_seen and all(v == "male" for v in tts.voices_seen)
+        assert tts.voices_seen and all(v == "ahmed" for v in tts.voices_seen)
 
     asyncio.run(run())
