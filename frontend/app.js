@@ -15,6 +15,24 @@
   let muteNode = null;
   let running = false;
 
+  const VOICE_PREFERENCE_KEY = "egyptian-voice-agent.voice";
+
+  function getSavedVoice() {
+    try {
+      return localStorage.getItem(VOICE_PREFERENCE_KEY);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveVoice(value) {
+    try {
+      localStorage.setItem(VOICE_PREFERENCE_KEY, value);
+    } catch (_) {
+      // The selector still works when browser storage is unavailable.
+    }
+  }
+
   let nextTime = 0;
   let activeSources = [];
   let currentChunk = null;
@@ -49,7 +67,7 @@
       throw new Error("The server returned invalid voice choices.");
     }
 
-    const selected = voiceSelect.value;
+    const selected = getSavedVoice() || voiceSelect.value;
     const voices = data.voices.filter((voice) =>
       voice &&
       typeof voice.value === "string" &&
@@ -438,6 +456,7 @@
   });
 
   voiceSelect.addEventListener("change", () => {
+    saveVoice(voiceSelect.value);
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(
         JSON.stringify({

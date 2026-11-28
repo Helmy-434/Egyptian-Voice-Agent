@@ -113,7 +113,9 @@ class Settings(BaseSettings):
     max_user_sends_per_session: int = 3
     audit_log_path: str = "logs/audit.jsonl"
     latency_log_path: str = "logs/latency.jsonl"
-    
+    audit_log_path: str = "logs/audit.jsonl"
+    latency_log_path: str = "logs/latency.jsonl"
+    tts_dump_dir: str = ""
     # --- Local STT Tuning ---
     qwencleo_model_path: str = "QwenCleo/models/qwencleo-asr-q8_0.gguf"
     qwencleo_server_path: str = f"QwenCleo/runtime/{_AUDIOCPP_SERVER_NAME}"

@@ -14,6 +14,10 @@ from app.pipeline.stt.base import STTEngine, STTError
 from app.pipeline.tts.base import TTSEngine, TTSError, Voice, is_supported_voice
 from app.pipeline.vad import VADModel, VADStateMachine
 
+import os
+import wave
+from pathlib import Path
+
 logger = logging.getLogger(__name__)
 
 
@@ -418,12 +422,18 @@ class VoiceSession:
                 await self._set_state("listening")
 
     async def _tts_worker(
-        self,
-        text_q: asyncio.Queue[tuple[str, str | None] | None],
-        timer: TurnTimer,
-    ) -> None:
+    self,
+    text_q: asyncio.Queue[tuple[str, str | None] | None],
+    timer: TurnTimer,
+) -> None:
         first_chunk_of_turn = True
         first_audio_of_turn = True
+
+        dump_dir_raw = self._settings.tts_dump_dir.strip()
+        dump_dir = Path(dump_dir_raw) if dump_dir_raw else None
+        if dump_dir is not None:
+            dump_dir.mkdir(parents=True, exist_ok=True)
+            logger.info("TTS dump enabled: %s", dump_dir.resolve())
 
         while True:
             item = await text_q.get()
@@ -435,6 +445,13 @@ class VoiceSession:
 
             chunk_id = self._next_chunk_id
             self._next_chunk_id += 1
+
+            if dump_dir is not None:
+                try:
+                    text_path = dump_dir / f"{self.session_id}_{chunk_id:04d}.txt"
+                    text_path.write_text(text, encoding="utf-8")
+                except OSError as exc:
+                    logger.warning("Failed to write TTS text dump: %s", exc)
 
             voice = self._voice
             announced_rate = self._tts.sample_rate
@@ -448,13 +465,14 @@ class VoiceSession:
                     "sample_rate": announced_rate,
                 }
             )
-            self._chunk_text[chunk_id] = text
 
             if first_chunk_of_turn:
                 first_chunk_of_turn = False
                 await self._set_state("speaking")
 
             synthesis_succeeded = False
+            sent_any = False
+            dump = bytearray()
 
             for attempt in range(2):
                 try:
@@ -474,16 +492,37 @@ class VoiceSession:
                             timer.mark("tts_first_audio")
 
                         await self._sink.send_bytes(audio.pcm)
+                        sent_any = True
+
+                        if dump_dir is not None:
+                            dump.extend(audio.pcm)
 
                     synthesis_succeeded = True
                     break
 
-                except TTSError:
-                    if attempt == 0:
+                except TTSError as exc:
+                    # Retry only if nothing reached the client yet.
+                    # Retrying after partial audio would replay the start
+                    # of the sentence and sound like a stutter.
+                    if attempt == 0 and not sent_any:
+                        logger.warning(
+                            "TTS attempt failed before any audio "
+                            "(session=%s, chunk=%s): %s. Retrying.",
+                            self.session_id,
+                            chunk_id,
+                            exc,
+                        )
                         await asyncio.sleep(0.3)
                         continue
 
-                    logger.exception("TTS synthesis failed")
+                    logger.error(
+                        "TTS synthesis failed (session=%s, chunk=%s, "
+                        "partial_audio=%s): %s",
+                        self.session_id,
+                        chunk_id,
+                        sent_any,
+                        exc,
+                    )
 
                     await self._sink.send_json(
                         {
@@ -492,6 +531,18 @@ class VoiceSession:
                             "message": "TTS synthesis failed",
                         }
                     )
+                    break
+
+            if dump_dir is not None and dump:
+                try:
+                    wav_path = dump_dir / f"{self.session_id}_{chunk_id:04d}.wav"
+                    with wave.open(str(wav_path), "wb") as wf:
+                        wf.setnchannels(1)
+                        wf.setsampwidth(2)
+                        wf.setframerate(announced_rate)
+                        wf.writeframes(bytes(dump))
+                except Exception as exc:
+                    logger.warning("Failed to write TTS dump: %s", exc)
 
             await self._sink.send_json(
                 {
