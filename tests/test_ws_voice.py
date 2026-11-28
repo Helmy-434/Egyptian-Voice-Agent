@@ -1,8 +1,10 @@
 from pathlib import Path
 from typing import AsyncGenerator
 
+from fastapi import FastAPI
 from starlette.testclient import TestClient
 
+from app.api.ws_voice import router as ws_voice_router
 from app.configs import Settings
 from app.main import create_app
 from app.pipeline.latency import LatencyTracker
@@ -111,3 +113,24 @@ def test_ws_voice_flow_and_busy_and_health(tmp_path: Path):
             ws.send_json({"type": "stop"})
 
         assert sid in closed_sessions
+
+
+def test_available_voice_options_follow_tts_provider():
+    for provider, expected in (
+        ("voicetut", ["male", "female", "ahmed", "ali", "hadeer", "rana"]),
+        ("cloud", ["male", "female"]),
+    ):
+        app = FastAPI()
+        app.state.settings = Settings(
+            _env_file=None,
+            agent_backend="stub",
+            tts_provider=provider,
+        )
+        app.include_router(ws_voice_router)
+
+        with TestClient(app) as client:
+            response = client.get("/api/voices")
+            assert response.status_code == 200
+            payload = response.json()
+            assert [voice["value"] for voice in payload["voices"]] == expected
+            assert payload["default_voice"] == "female"

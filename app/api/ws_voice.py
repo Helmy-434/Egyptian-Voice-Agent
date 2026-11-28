@@ -4,9 +4,10 @@ import json
 import logging
 from uuid import uuid4
 from app.agent.state import mark_confirmation_played
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 
 from app.pipeline.orchestrator import ClientSink, VoiceSession
+from app.pipeline.tts.base import get_voice_options, is_supported_voice
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -23,6 +24,22 @@ class WebSocketSink(ClientSink):
     async def send_bytes(self, data: bytes) -> None:
         with contextlib.suppress(WebSocketDisconnect, RuntimeError):
             await self._ws.send_bytes(data)
+
+
+@router.get("/api/voices")
+async def available_voices(request: Request) -> dict[str, object]:
+    settings = request.app.state.settings
+    return {
+        "default_voice": settings.default_voice,
+        "voices": [
+            {
+                "value": option.value,
+                "label": option.label,
+                "gender": option.gender,
+            }
+            for option in get_voice_options(settings)
+        ],
+    }
 
 
 @router.websocket("/ws/voice")
@@ -47,7 +64,7 @@ async def ws_voice(websocket: WebSocket) -> None:
             start_msg = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
             if isinstance(start_msg, dict) and start_msg.get("type") == "start":
                 v = start_msg.get("voice")
-                if v in ("male", "female"):
+                if is_supported_voice(settings, v):
                     voice = v
                 e = start_msg.get("email")
                 if isinstance(e, str) and e.strip():

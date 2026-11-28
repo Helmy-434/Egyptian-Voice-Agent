@@ -19,7 +19,12 @@ from urllib.request import Request, urlopen
 from app.configs import Settings
 from app.contracts import MAX_SPEAKABLE_CHARS
 from app.pipeline.net import _port_in_use, has_cuda_driver
-from app.pipeline.tts.base import AudioChunk, TTSError, Voice
+from app.pipeline.tts.base import (
+    VOICETUT_EXTRA_VOICE_GENDERS,
+    AudioChunk,
+    TTSError,
+    Voice,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +67,7 @@ class VoiceTutTTS:
         self.sample_rate = 0
 
     async def warmup(self) -> None:
-        """Start the local server and synthesize a short phrase through both voices."""
+        """Start the local server and warm the configured default speakers."""
         if self._closed:
             raise TTSError("VoiceTut-TTS engine is closed.")
         if self._ready:
@@ -523,7 +528,12 @@ class VoiceTutTTS:
         if not voice_dir.is_dir():
             raise TTSError(f"VoiceTut reference speakers directory was not found: {voice_dir}")
 
-        available = sorted(p.stem for p in voice_dir.glob("*.wav") if p.is_file() and p.stat().st_size > 0)
+        voice_files = {
+            p.stem.casefold(): p
+            for p in voice_dir.glob("*.wav")
+            if p.is_file() and p.stat().st_size > 0
+        }
+        available = sorted(p.stem for p in voice_files.values())
         prompt_path = voice_dir / "prompt_text"
         if not prompt_path.is_file():
             raise TTSError(
@@ -536,19 +546,20 @@ class VoiceTutTTS:
             if "|" in line:
                 name, text = line.split("|", 1)
                 if name.strip() and text.strip():
-                    transcripts[name.strip()] = text.strip()
+                    transcripts[name.strip().casefold()] = text.strip()
 
         for role, speaker in (
             ("male", self._settings.voicetut_male_voice),
             ("female", self._settings.voicetut_female_voice),
         ):
-            wav_path = voice_dir / f"{speaker}.wav"
-            if not wav_path.is_file() or wav_path.stat().st_size == 0:
+            speaker_key = speaker.casefold()
+            wav_path = voice_files.get(speaker_key)
+            if wav_path is None:
                 raise TTSError(
-                    f"Configured {role} speaker {speaker!r} is missing {wav_path.name} in {voice_dir}. "
+                    f"Configured {role} speaker {speaker!r} is missing a matching .wav file in {voice_dir}. "
                     f"Available speakers: {available}"
                 )
-            if speaker not in transcripts:
+            if speaker_key not in transcripts:
                 raise TTSError(
                     f"Configured {role} speaker {speaker!r} is missing a transcript in {prompt_path}. "
                     f"Available speakers: {available}"
@@ -557,10 +568,14 @@ class VoiceTutTTS:
 
     def _speaker_for_voice(self, voice: Voice) -> str:
         if voice == "male":
-            return self._settings.voicetut_male_voice
+            return self._settings.voicetut_male_voice.casefold()
         if voice == "female":
-            return self._settings.voicetut_female_voice
-        raise TTSError(f"Unknown voice: {voice!r}. Expected 'male' or 'female'.")
+            return self._settings.voicetut_female_voice.casefold()
+        if voice in VOICETUT_EXTRA_VOICE_GENDERS:
+            return voice
+        raise TTSError(
+            f"Unknown voice: {voice!r}. Expected male, female, ahmed, ali, hadeer, or rana."
+        )
 
     @staticmethod
     def _resolve_project_path(raw_path: str) -> Path:

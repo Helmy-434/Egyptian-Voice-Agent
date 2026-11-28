@@ -38,6 +38,59 @@
     statusPill.className = "pill " + state;
   }
 
+  async function loadVoiceOptions() {
+    const response = await fetch("/api/voices");
+    if (!response.ok) {
+      throw new Error(`Could not load voice choices (${response.status}).`);
+    }
+
+    const data = await response.json();
+    if (!data || !Array.isArray(data.voices) || typeof data.default_voice !== "string") {
+      throw new Error("The server returned invalid voice choices.");
+    }
+
+    const selected = voiceSelect.value;
+    const voices = data.voices.filter((voice) =>
+      voice &&
+      typeof voice.value === "string" &&
+      typeof voice.label === "string" &&
+      (voice.gender === "male" || voice.gender === "female")
+    );
+    if (voices.length === 0) {
+      throw new Error("The server did not provide any voice choices.");
+    }
+
+    voiceSelect.replaceChildren();
+    for (const gender of ["male", "female"]) {
+      const group = document.createElement("optgroup");
+      group.label = gender === "male" ? "Male voices" : "Female voices";
+
+      for (const voice of voices.filter((item) => item.gender === gender)) {
+        const option = document.createElement("option");
+        option.value = voice.value;
+        option.textContent = voice.label;
+        group.appendChild(option);
+      }
+
+      if (group.children.length > 0) {
+        voiceSelect.appendChild(group);
+      }
+    }
+
+    const availableValues = voices.map((voice) => voice.value);
+    voiceSelect.value = availableValues.includes(selected)
+      ? selected
+      : data.default_voice;
+    if (!availableValues.includes(voiceSelect.value)) {
+      voiceSelect.value = voices[0].value;
+    }
+  }
+
+  const voiceOptionsReady = loadVoiceOptions();
+  voiceOptionsReady.catch((error) => {
+    showError(`Could not load voice choices: ${error.message || String(error)}`);
+  });
+
   function appendChat(role, text) {
     const div = document.createElement("div");
     div.className = "msg " + role;
@@ -141,6 +194,8 @@
     clearError();
 
     try {
+      await voiceOptionsReady;
+
       mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,

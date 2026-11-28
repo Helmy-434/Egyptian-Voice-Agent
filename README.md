@@ -73,7 +73,7 @@ The application is designed around a modular architecture so that speech recogni
 - Speech-to-text transcription.
 - Text-to-speech audio generation.
 - Streaming responses instead of waiting for the entire response.
-- Male and female voice selection.
+- Named local voice choices: Mohammed, Ahmed, and Ali (male); Yasmin, Hadeer, and Rana (female). Cloud TTS keeps its male/female choices.
 - Microphone input through the web client.
 
 ### 2. Real-Time Conversation

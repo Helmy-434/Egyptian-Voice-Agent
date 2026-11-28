@@ -1,7 +1,7 @@
 import asyncio
 import contextlib
 import logging
-from typing import AsyncGenerator, Callable, Literal, Protocol
+from typing import AsyncGenerator, Callable, Protocol
 from app.agent.chunker import chunk_text, SENTENCE_BOUNDARY
 from app.agent.state import (
     set_confirmation_playback,
@@ -11,7 +11,7 @@ from app.configs import Settings
 from app.contracts import AgentChunk, AgentRequest, SessionContext
 from app.pipeline.latency import LatencyTracker, TurnTimer
 from app.pipeline.stt.base import STTEngine, STTError
-from app.pipeline.tts.base import TTSEngine, TTSError
+from app.pipeline.tts.base import TTSEngine, TTSError, Voice, is_supported_voice
 from app.pipeline.vad import VADModel, VADStateMachine
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ class VoiceSession:
         vad: VADModel,
         sink: ClientSink,
         latency: LatencyTracker,
-        voice: Literal["male", "female"],
+        voice: Voice,
         email: str | None = None,
     ) -> None:
 
@@ -48,7 +48,7 @@ class VoiceSession:
         self._vad = vad
         self._sink = sink
         self._latency = latency
-        self._voice: Literal["male", "female"] = voice
+        self._voice: Voice = voice
         self._email = email
 
         self._sm = VADStateMachine(
@@ -146,7 +146,7 @@ class VoiceSession:
         if msg.get("type") == "voice":
             voice = msg.get("voice")
 
-            if voice in ("male", "female"):
+            if is_supported_voice(self._settings, voice):
                 self._voice = voice
         elif msg.get("type") == "played":
             chunk_id = msg.get("chunk_id")
